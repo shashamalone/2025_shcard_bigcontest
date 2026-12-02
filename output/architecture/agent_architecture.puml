@@ -1,0 +1,60 @@
+@startuml agent_architecture
+' 장사친구 에이전트 구조 — 코드 실측 기준 (agent/agents/marketing_system.py:1597-1710)
+left to right direction
+skinparam defaultFontName "Noto Sans CJK KR"
+skinparam shadowing false
+
+actor "사장님" as U
+rectangle "Streamlit app.py\n(서비스 소개)" as APP #E1F5FF
+rectangle "1_사장님 대시보드" as DASH #E1F5FF
+rectangle "2_마케팅 AI Agent\nclassify_user_intent" as MKT #E1F5FF
+
+rectangle "Super Graph (LangGraph)" as SG #FAFAFA {
+  rectangle "top_supervisor" as SUP #F3E5F5
+  rectangle "Market Analysis Team\nsegmentation → targeting → positioning" as MAT #EDE7F6
+  rectangle "Strategy Planning Team\nstp_validation → strategy_4p" as SPT #EDE7F6
+  rectangle "generate_comprehensive_report\n(종합_전략_수립)" as R1 #FFF3E0
+  rectangle "generate_tactical_card\n(상황_전술_제안)" as R2 #FFF3E0
+  rectangle "generate_content_guide\n(콘텐츠_생성_가이드)" as R3 #FFF3E0
+}
+
+rectangle "situation_agent\ncollect_situation_info" as SIT #FFF3E0
+rectangle "content_agent\ncontent_agent_node" as CON #FFF3E0
+
+database "data/*.csv\n(segmentation·PCA·KMeans·4P)" as CSV #E8F5E9
+database "data/유동인구·임대료·통합_제공데이터" as DCSV #E8F5E9
+cloud "Gemini 2.5 Flash" as LLM #FFE0B2
+cloud "Tavily (행사 검색)" as TAV #FFE0B2
+cloud "Open-Meteo (날씨)" as OM #FFE0B2
+cloud "Pexels (무드보드)" as PEX #FFE0B2
+
+U --> APP
+APP --> DASH
+APP --> MKT
+DASH --> DCSV
+MKT --> SUP : run_marketing_system
+MKT --> PEX
+MKT --> LLM : 의도 분류
+SUP --> MAT : 1단계
+MAT --> SUP
+SUP --> SPT : 2단계
+SPT --> SUP
+SUP --> R1
+SUP --> R2
+SUP --> R3
+MAT --> CSV
+SPT --> CSV
+SPT --> LLM
+R1 --> LLM
+R2 --> SIT
+R3 --> CON
+CON --> LLM
+SIT --> TAV
+SIT --> OM
+
+note bottom of CON
+  workflows/integrated_workflow.py
+  (situation → content 단독 그래프)는
+  UI에서 호출되지 않음 (__main__ 전용)
+end note
+@enduml

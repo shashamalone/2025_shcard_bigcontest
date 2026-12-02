@@ -286,7 +286,7 @@ print(result_2)
 
 1.  **Streamlit 실행**
     ```bash
-    streamlit run '장사친구 서비스 소개.py'
+    python -m streamlit run "agent/장사친구 서비스 소개.py"
     ```
 2.  브라우저에서 `http://localhost:8501`로 접속합니다.
 
@@ -297,7 +297,7 @@ print(result_2)
 ## 📂 파일 구조 (File Structure)
 
 ```
-/project/agent_all
+/project/agent
 │
 ├── 장사친구 서비스 소개.py              # Streamlit UI (통합)
 ├── pages/
