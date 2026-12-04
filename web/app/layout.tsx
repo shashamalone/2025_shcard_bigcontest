@@ -11,7 +11,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="ko">
       <head>
-        <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
+        {/* 디자인 시스템(doc/design 의 복사본). 고치지 말고 원본이 바뀌면 다시 복사한다 */}
+        <link rel="stylesheet" href="/design/tokens.css" />
+        <link rel="stylesheet" href="/design/components/bundle.css" />
       </head>
       <body>{children}</body>
     </html>

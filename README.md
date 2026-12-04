@@ -296,6 +296,7 @@ print(result_2)
 
 - 공개 주소: https://jangsa-chingu.vercel.app (가맹점 지정: `?store=<가맹점구분번호>`)
 - "AI 마케팅 상담" 메뉴는 Streamlit 에이전트 화면으로 연결하는 자리입니다. 기존 주소(https://2025bigcon-bizfriends.streamlit.app/)가 2026-12-04 기준 열리지 않아 지금은 "준비 중"으로 표시합니다. 주소가 열리면 `web/app/page.tsx` 의 `AGENT_URL` 을 채우고 다시 배포합니다(무료 호스팅은 처음 열 때 1분쯤 걸릴 수 있음).
+- 디자인은 `doc/design/`(Owner's Edit) 을 따릅니다. `web/public/design/` 은 그 폴더의 `tokens.css`, `components/bundle.css`, 글꼴을 그대로 복사한 것이라 직접 고치지 않고, 원본이 바뀌면 다시 복사합니다. 화면 전용 스타일은 `web/app/globals.css`, 차트 색은 `web/lib/charts.ts` 에 있습니다.
 
 ```bash
 # 1. 수치 다시 계산 (데이터나 agent/pages/1_📊사장님 대시보드.py 의 계산식이 바뀌었을 때, 약 4분)

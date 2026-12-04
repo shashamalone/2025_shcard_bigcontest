@@ -18,6 +18,6 @@ export default function Chart({ fig, label }: { fig: Fig | null; label: string }
     const el = ref.current;
     return () => { if (el) plotly().then(P => P.purge(el)); };
   }, []);
-  if (!fig) return <p className="empty">보여 줄 자료가 없어요.</p>;
-  return <div ref={ref} className="chart" role="img" aria-label={label} />;
+  if (!fig) return <p className="body-sm oe-muted">보여 줄 자료가 없어요.</p>;
+  return <div ref={ref} className="jc-chart" role="img" aria-label={label} />;
 }
