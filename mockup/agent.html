@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>장사친구 | AI 마케팅 상담 (목업, 더미 데이터)</title>
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>
+<style>
+  /* 토큰은 web/app/globals.css 와 같다 (대시보드와 공용) */
+  :root {
+    --page: #f3f5f8;  --surface: #ffffff;  --ink: #1b2333;  --ink-2: #5b6474;  --line: #e2e6ec;  --line-strong: #c2c8d2;
+    --brand: #257de0; --brand-deep: #1757ac; --brand-soft: #e6f0fc;
+    --good: #0a8f1f;  --warn: #b97800;  --bad: #c9302f;
+    --fs-1: 13px; --fs-2: 15px; --fs-3: 19px; --fs-4: 28px;
+    --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-6: 24px; --s-8: 32px; --s-12: 48px;
+    --r-1: 6px; --r-2: 14px;
+    --shadow: 0 1px 2px rgba(27,35,51,.06), 0 6px 20px rgba(27,35,51,.05);
+    --font: "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--ink); font: var(--fs-2)/1.6 var(--font); word-break: keep-all; }
+  :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+  .wrap { max-width: 1200px; margin: 0 auto; padding: 0 var(--s-4); }
+  button, input, textarea { font: inherit; color: inherit; }
+
+  /* 대시보드와 같은 상단, 가맹점 바 */
+  .top { background: var(--ink); color: #fff; }
+  .top .wrap { display: flex; align-items: center; gap: var(--s-6); height: 52px; }
+  .wordmark { font-weight: 800; font-size: var(--fs-3); letter-spacing: -.02em; }
+  .top nav { display: flex; gap: var(--s-4); margin-left: auto; font-size: var(--fs-1); }
+  .top nav a { color: #c9d3e6; text-decoration: none; padding: var(--s-1) 0; border-bottom: 2px solid transparent; }
+  .top nav a[aria-current] { color: #fff; border-color: #fff; }
+  .storebar { background: var(--surface); border-bottom: 1px solid var(--line); }
+  .storebar .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-4); padding-top: var(--s-3); padding-bottom: var(--s-3); }
+  .storebar input { flex: 1 1 260px; min-width: 0; padding: var(--s-2) var(--s-3); border: 1px solid var(--line-strong); border-radius: var(--r-1); background: #fff; }
+  .chips { display: flex; flex-wrap: wrap; gap: var(--s-2); font-size: var(--fs-1); color: var(--ink-2); }
+  .chip { background: var(--page); border-radius: 999px; padding: 2px var(--s-3); white-space: nowrap; }
+  .chip b { color: var(--ink); font-weight: 600; }
+
+  /* 목업 전용: 화면 상태 전환 (실제 화면에는 없음) */
+  .mockbar { border-bottom: 1px dashed var(--line-strong); background: #fffbea; font-size: var(--fs-1); }
+  .mockbar .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); padding-top: var(--s-2); padding-bottom: var(--s-2); }
+  .seg { display: inline-flex; flex-wrap: wrap; gap: var(--s-1); }
+  .seg button { border: 1px solid var(--line-strong); background: #fff; color: var(--ink-2); padding: var(--s-1) var(--s-3); border-radius: 999px; cursor: pointer; font-size: var(--fs-1); }
+  .seg button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+
+  main { padding: var(--s-6) 0 var(--s-12); }
+  section { margin-top: var(--s-8); }
+  h1 { font-size: var(--fs-4); line-height: 1.25; letter-spacing: -.02em; margin: 0; }
+  h2 { font-size: var(--fs-3); letter-spacing: -.01em; margin: 0 0 var(--s-3); }
+  h3 { font-size: var(--fs-2); margin: 0 0 var(--s-2); }
+  p { margin: 0; }
+  .sub { color: var(--ink-2); font-size: var(--fs-1); margin: 0 0 var(--s-3); }
+  .panel { background: var(--surface); border-radius: var(--r-2); box-shadow: var(--shadow); padding: var(--s-6); min-width: 0; }
+  .grid { display: grid; gap: var(--s-4); }
+  .g-2 { grid-template-columns: 1fr 1fr; }
+  .g-3 { grid-template-columns: repeat(3, 1fr); align-items: start; }
+  .btn { border: 0; background: var(--brand-deep); color: #fff; font-weight: 700; padding: var(--s-3) var(--s-6); border-radius: var(--r-1); cursor: pointer; }
+  .btn.ghost { background: none; color: var(--brand-deep); border: 1px solid var(--line-strong); font-weight: 600; padding: var(--s-2) var(--s-4); }
+  .btn.small { padding: 2px var(--s-3); font-size: var(--fs-1); }
+
+  /* 상태별 표시: body[data-state] */
+  [data-show] { display: none; }
+  body[data-state="ask"] [data-show~="ask"], body[data-state="running"] [data-show~="running"],
+  body[data-state="strategy"] [data-show~="strategy"], body[data-state="tactic"] [data-show~="tactic"], body[data-state="content"] [data-show~="content"] { display: block; }
+
+  /* 1. 요청 작성: 이 화면에서 가장 큰 요소 */
+  .ask { max-width: 820px; margin: var(--s-8) auto 0; }
+  .ask h1 { margin-bottom: var(--s-2); }
+  .ask textarea { display: block; width: 100%; min-height: 108px; margin-top: var(--s-4); padding: var(--s-4); border: 1px solid var(--line-strong); border-radius: var(--r-1); resize: vertical; font-size: 17px; }
+  .examples { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-top: var(--s-3); }
+  .examples button { border: 1px solid var(--line); background: var(--page); border-radius: 999px; padding: var(--s-1) var(--s-3); cursor: pointer; font-size: var(--fs-1); }
+  .examples button:hover { border-color: var(--brand); }
+  fieldset { border: 0; padding: 0; margin: var(--s-6) 0 0; min-width: 0; }
+  legend { font-weight: 700; padding: 0; margin-bottom: var(--s-2); }
+  .types { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--s-2); }
+  .types label { display: block; border: 1px solid var(--line-strong); border-radius: var(--r-1); padding: var(--s-3); cursor: pointer; font-size: var(--fs-1); color: var(--ink-2); }
+  .types label b { display: block; font-size: var(--fs-2); color: var(--ink); }
+  .types input { position: absolute; opacity: 0; }
+  .types label:has(input:checked) { border-color: var(--brand-deep); box-shadow: inset 0 0 0 1px var(--brand-deep); background: var(--brand-soft); }
+  .types label:has(input:focus-visible) { outline: 2px solid var(--brand); outline-offset: 2px; }
+  .intent { margin-top: var(--s-3); padding: var(--s-3) var(--s-4); border-left: 3px solid var(--brand); background: var(--brand-soft); border-radius: 0 var(--r-1) var(--r-1) 0; font-size: var(--fs-1); }
+  .fields { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3) var(--s-4); }
+  .fields label { display: block; font-size: var(--fs-1); color: var(--ink-2); }
+  .fields input, .fields textarea { display: block; width: 100%; margin-top: var(--s-1); padding: var(--s-2) var(--s-3); border: 1px solid var(--line-strong); border-radius: var(--r-1); color: var(--ink); background: #fff; }
+  .fields .wide { grid-column: 1 / -1; }
+  .go { display: flex; align-items: center; gap: var(--s-4); margin-top: var(--s-6); flex-wrap: wrap; }
+  .go span { color: var(--ink-2); font-size: var(--fs-1); }
+
+  /* 요청 요약 (진행, 결과 화면 위) */
+  .req { flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-4); padding: var(--s-3) var(--s-4); }
+  body:not([data-state="ask"]) .req { display: flex; }
+  .req q { quotes: "“" "”"; font-weight: 600; }
+  .req .btn { margin-left: auto; }
+
+  /* 2. 진행: 실제 순서가 있는 단계라 번호를 붙인다 */
+  .run { max-width: 820px; margin-left: auto; margin-right: auto; }
+  .run-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-4); flex-wrap: wrap; }
+  .clock { font-variant-numeric: tabular-nums; color: var(--ink-2); }
+  .clock b { color: var(--ink); font-size: var(--fs-3); }
+  .meter { height: 6px; background: var(--line); border-radius: 3px; margin: var(--s-4) 0 var(--s-6); overflow: hidden; }
+  .meter i { display: block; height: 100%; background: var(--brand); border-radius: 3px; transition: width .4s; }
+  .steps { list-style: none; margin: 0; padding: 0; counter-reset: step; }
+  .steps li { counter-increment: step; display: grid; grid-template-columns: 28px 1fr auto; gap: var(--s-3); align-items: start; padding: var(--s-3) 0; border-top: 1px solid var(--line); color: var(--ink-2); }
+  .steps li::before { content: counter(step); display: grid; place-content: center; width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--line-strong); font-size: var(--fs-1); font-weight: 700; }
+  .steps li b { display: block; color: var(--ink); }
+  .steps li small { font-size: var(--fs-1); }
+  .steps li.done::before { content: "✓"; background: var(--good); border-color: var(--good); color: #fff; }
+  .steps li.now::before { background: var(--brand-deep); border-color: var(--brand-deep); color: #fff; }
+  .steps li.now { color: var(--ink); }
+  .steps .st { font-size: var(--fs-1); white-space: nowrap; }
+
+  /* 3. 결과 */
+  .verdict { display: flex; gap: var(--s-6); align-items: center; }
+  .stamp { flex: none; width: 104px; height: 104px; border-radius: 50%; border: 4px double var(--brand-deep); color: var(--brand-deep); display: grid; place-content: center; text-align: center; transform: rotate(-9deg); font-weight: 800; line-height: 1.15; }
+  .stamp small { font-size: 11px; font-weight: 600; letter-spacing: .08em; }
+  .stamp span { font-size: 28px; letter-spacing: -.03em; }
+  .verdict p { color: var(--ink-2); margin-top: var(--s-2); max-width: 70ch; }
+  .actions { display: flex; gap: var(--s-2); flex-wrap: wrap; margin-top: var(--s-4); }
+  .card { position: relative; }
+  .card.pick { box-shadow: var(--shadow), inset 0 0 0 2px var(--brand-deep); }
+  .tag { display: inline-block; font-size: 12px; font-weight: 700; border-radius: 999px; padding: 1px var(--s-2); border: 1px solid var(--line-strong); color: var(--ink-2); margin-left: var(--s-1); vertical-align: 2px; }
+  .tag.pick { background: var(--brand-deep); border-color: var(--brand-deep); color: #fff; }
+  blockquote { margin: var(--s-3) 0; padding-left: var(--s-3); border-left: 3px solid var(--line-strong); color: var(--ink-2); }
+  dl.fourp { display: grid; grid-template-columns: 3.2em 1fr; gap: var(--s-2) var(--s-3); margin: var(--s-3) 0; font-size: var(--fs-1); }
+  dl.fourp dt { font-weight: 700; } dl.fourp dd { margin: 0; color: var(--ink-2); }
+  .effect { font-weight: 700; padding: var(--s-2) var(--s-3); background: var(--page); border-radius: var(--r-1); font-size: var(--fs-1); }
+  details { margin-top: var(--s-3); border-top: 1px solid var(--line); padding-top: var(--s-3); }
+  summary { cursor: pointer; font-weight: 600; color: var(--brand-deep); font-size: var(--fs-1); }
+  details ul, .plain { margin: var(--s-2) 0 0; padding-left: 1.1em; font-size: var(--fs-1); color: var(--ink-2); }
+  .clusters { list-style: none; margin: 0; padding: 0; font-size: var(--fs-1); }
+  .clusters li { display: grid; grid-template-columns: 12px 1fr auto; gap: var(--s-2); align-items: baseline; padding: var(--s-2) 0; border-top: 1px solid var(--line); }
+  .clusters i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+  .clusters small { color: var(--ink-2); display: block; }
+  .report { font-size: var(--fs-1); color: var(--ink-2); max-width: 70ch; }
+  .report b { color: var(--ink); }
+  .signals { display: flex; flex-wrap: wrap; gap: var(--s-2); margin: var(--s-3) 0; }
+  .signal { border: 1px solid var(--line-strong); border-radius: var(--r-1); padding: var(--s-2) var(--s-3); font-size: var(--fs-1); }
+  .signal b { display: block; font-size: var(--fs-2); }
+  .todo { list-style: none; margin: var(--s-3) 0 0; padding: 0; }
+  .todo li { display: grid; grid-template-columns: 7.5em 1fr; gap: var(--s-3); padding: var(--s-3) 0; border-top: 1px solid var(--line); }
+  .todo time { font-weight: 700; color: var(--brand-deep); }
+  .todo small { display: block; color: var(--ink-2); }
+  .mood { display: grid; grid-template-columns: repeat(5, 1fr); gap: var(--s-2); }
+  .mood figure { margin: 0; aspect-ratio: 4 / 5; border-radius: var(--r-1); display: flex; align-items: flex-end; padding: var(--s-2); color: #fff; font-size: var(--fs-1); font-weight: 600; }
+  .tone { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+  .tone span { border: 1px solid var(--brand-deep); color: var(--brand-deep); border-radius: 999px; padding: 2px var(--s-3); font-weight: 600; font-size: var(--fs-1); }
+  .facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s-3); margin: var(--s-3) 0; font-size: var(--fs-1); color: var(--ink-2); }
+  .facts b { display: block; color: var(--ink); font-size: var(--fs-2); }
+  .copy { display: grid; grid-template-columns: 1fr auto; gap: var(--s-3); align-items: start; padding: var(--s-2) 0; border-top: 1px solid var(--line); font-size: var(--fs-1); }
+  .hash { font-size: var(--fs-1); color: var(--brand-deep); }
+  .avoid li::marker { color: var(--bad); }
+  footer { color: var(--ink-2); font-size: var(--fs-1); padding: var(--s-6) 0 var(--s-12); border-top: 1px solid var(--line); }
+  footer li { margin-top: var(--s-1); }
+
+  @media (max-width: 860px) {
+    .g-2, .g-3, .fields, .facts { grid-template-columns: 1fr; }
+    .types { grid-template-columns: 1fr 1fr; }
+    .mood { grid-template-columns: repeat(3, 1fr); }
+    .panel { padding: var(--s-4); }
+    .verdict { align-items: flex-start; }
+    .stamp { width: 84px; height: 84px; } .stamp span { font-size: 22px; }
+    h1 { font-size: 22px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .meter i { transition: none; } }
+</style>
+</head>
+<body data-state="ask">
+<header class="top"><div class="wrap">
+  <span class="wordmark">장사친구</span>
+  <nav aria-label="주 메뉴"><a href="dashboard.html">가게 성적표</a><a href="#" aria-current="page">AI 마케팅 상담</a></nav>
+</div></header>
+
+<div class="storebar"><div class="wrap">
+  <input type="search" aria-label="가맹점 검색" placeholder="가맹점 이름, 업종, 상권으로 찾기">
+  <div class="chips"><span class="chip"><b>샘플 식당 A</b></span><span class="chip">업종 <b>한식</b></span><span class="chip">상권 <b>샘플상권</b></span></div>
+</div></div>
+
+<div class="mockbar"><div class="wrap">
+  <b>목업 확인용 (실제 화면에는 없음)</b> 화면 상태:
+  <span class="seg" id="states">
+    <button data-s="ask">1. 요청 작성</button><button data-s="running">2. 진행 중</button>
+    <button data-s="strategy">3-1. 결과: 종합 전략</button><button data-s="tactic">3-2. 결과: 상황 전술</button><button data-s="content">3-3. 결과: 콘텐츠 가이드</button>
+  </span>
+</div></div>
+
+<main class="wrap">
+  <!-- 1. 요청 작성 -->
+  <section class="panel ask" data-show="ask">
+    <h1>어떤 고민을 풀어 드릴까요?</h1>
+    <p class="sub">가게 데이터와 동네 상황을 보고 마케팅 전략을 만들어 드려요. 편하게 적어 주세요.</p>
+    <textarea id="q" aria-label="고민 내용" placeholder="예: 비 오는 날 매출을 높일 방법을 알려줘"></textarea>
+    <div class="examples" id="examples" aria-label="예시 질문"></div>
+    <div class="intent" id="intent" hidden></div>
+
+    <fieldset>
+      <legend>상담 종류</legend>
+      <div class="types" id="types"></div>
+    </fieldset>
+
+    <fieldset id="situation" hidden>
+      <legend>상황 정보</legend>
+      <div class="fields">
+        <div class="wide"><span class="seg" id="mode"><button aria-pressed="true">날씨 기준</button><button aria-pressed="false">행사 기준</button></span></div>
+        <label>지역<input value="샘플동"></label>
+        <label>기간<input value="2026-12-05 ~ 2026-12-11"></label>
+        <label class="wide">상황 설명 (선택)<textarea rows="2" placeholder="예: 주말에 강한 비 예보, 근처에서 축제 개최 예정"></textarea></label>
+      </div>
+    </fieldset>
+
+    <div class="go"><button class="btn" id="start">상담 시작</button><span id="eta"></span></div>
+  </section>
+
+  <!-- 진행, 결과 화면 위의 요청 요약 -->
+  <section class="panel req" data-show="running strategy tactic content">
+    <span>요청</span><q id="req-q"></q><span class="chip">종류 <b id="req-type"></b></span>
+    <button class="btn ghost small" id="again">새로 묻기</button>
+  </section>
+
+  <!-- 2. 진행 -->
+  <section class="panel run" data-show="running" aria-live="polite">
+    <div class="run-head"><h2 id="run-title"></h2><span class="clock"><b id="elapsed">0:00</b> / 예상 <span id="run-eta"></span></span></div>
+    <div class="meter"><i id="meter" style="width:0"></i></div>
+    <ol class="steps" id="steps"></ol>
+    <p class="sub" style="margin-top:var(--s-4)">다른 탭을 보고 와도 괜찮아요. 이 탭만 닫지 말아 주세요.</p>
+  </section>
+
+  <!-- 3-1. 종합 전략 -->
+  <div data-show="strategy">
+    <section class="panel"><div class="verdict">
+      <div class="stamp" aria-hidden="true"><small>장사친구</small><span>추천</span></div>
+      <div><h1 id="pick-title"></h1><p id="pick-why"></p>
+        <div class="actions"><button class="btn ghost">보고서 내려받기</button><a class="btn ghost" href="#stp" style="text-decoration:none">시장 위치 보기</a></div></div>
+    </div></section>
+    <section><h2>전략 3가지</h2><div class="grid g-3" id="cards"></div></section>
+    <section id="stp"><h2>시장에서 우리 가게 위치</h2>
+      <div class="grid g-2">
+        <div class="panel"><p class="sub">원이 클수록 그 무리에 가게가 많습니다. 검은 마름모가 우리 가게입니다.</p><div id="map"></div></div>
+        <div class="panel"><h3>비슷한 가게 무리</h3><ul class="clusters" id="clusters"></ul></div>
+      </div>
+    </section>
+    <section class="panel"><h2>최종 보고서</h2><div class="report" id="report"></div>
+      <details><summary>보고서 전체 보기</summary><div class="report" style="margin-top:var(--s-3)">(이 자리에 보고서 전문이 펼쳐집니다. 더미)</div></details></section>
+  </div>
+
+  <!-- 3-2. 상황 전술 -->
+  <div data-show="tactic">
+    <section class="panel">
+      <h1 id="tac-title"></h1>
+      <div class="signals" id="signals"></div>
+      <h3 style="margin-top:var(--s-4)">이번 주 할 일</h3>
+      <ol class="todo" id="todo"></ol>
+      <details><summary>이 전술의 근거가 된 전략 카드 3가지와 시장 위치</summary><p class="sub" style="margin-top:var(--s-2)">종합 전략 결과 화면과 같은 카드와 지도가 여기에 펼쳐집니다.</p></details>
+    </section>
+  </div>
+
+  <!-- 3-3. 콘텐츠 가이드 -->
+  <div data-show="content">
+    <section class="panel">
+      <h1>우리 가게 콘텐츠는 이렇게 만드세요</h1>
+      <p class="sub" id="cg-strategy" style="margin-top:var(--s-2);font-size:var(--fs-2)"></p>
+      <div class="grid g-2" style="margin-top:var(--s-4)">
+        <div><h3>브랜드 말투</h3><div class="tone" id="tone"></div></div>
+        <div><h3>누구에게 말하나</h3><p id="audience" style="font-size:var(--fs-1);color:var(--ink-2)"></p></div>
+      </div>
+    </section>
+    <section><h2>분위기 참고 사진</h2><div class="mood" id="mood"></div><p class="sub" style="margin-top:var(--s-2)">실제 화면에서는 키워드에 맞는 사진(Pexels)이 들어갑니다.</p></section>
+    <section><h2>채널별 가이드</h2><div class="grid g-2" id="channels"></div></section>
+    <section class="panel"><h2>피해야 할 것</h2><ul class="plain avoid" id="avoid"></ul></section>
+  </div>
+</main>
+
+<footer><div class="wrap">
+  <p>목업. 모든 내용은 더미입니다. 화면 구성 메모:</p>
+  <ul>
+    <li>흐름은 요청 작성 → 진행(1분~2분 30초) → 결과. Streamlit 의 사이드바 설정과 탭 결과를 한 줄 흐름으로 바꿨습니다.</li>
+    <li>"알아서 골라 주세요"는 지금의 자유 입력(의도 분류, POST /intent)이고, 분류 결과는 시작 전에 보여 주고 바꿀 수 있습니다.</li>
+    <li>진행 단계는 잡 상태 조회(GET /marketing/jobs/{id})로 갱신합니다. 가맹점은 성적표 화면에서 고른 곳이 그대로 넘어옵니다.</li>
+    <li>결과는 결론(추천 전략, 이번 주 할 일, 콘텐츠 방향)을 맨 위에 두고 근거(전략 카드, 시장 위치, 보고서)를 아래에 둡니다.</li>
+  </ul>
+  <p style="margin-top:var(--s-3)">목업이 가정한 것 (지금 에이전트 결과에는 없어서 정해야 하는 것):</p>
+  <ul>
+    <li>상황 전술의 "이번 주 할 일" 표와 날씨 숫자 칸: 지금 결과(tactical_card)는 마크다운 글 한 덩어리입니다. 글 그대로 보여 주거나, 에이전트 출력을 항목으로 나누도록 바꿔야 합니다.</li>
+    <li>추천 전략의 "추천 이유" 문장: 지금 결과(selected_strategy)에는 제목과 우선순위만 있습니다. 해당 전략 카드의 예상 효과와 데이터 근거로 대신할 수 있습니다.</li>
+    <li>진행 단계 표시: run_marketing_system 의 progress_callback 을 잡 상태에 연결해야 합니다. 연결 전에는 경과 시간만 보여 줍니다.</li>
+    <li>전략 카드, 시장 위치 지도, 최종 보고서, 콘텐츠 가이드는 지금 결과의 항목 그대로입니다.</li>
+  </ul>
+</div></footer>
+
+<script>
+// 더미 데이터. 키 이름은 run_marketing_system 결과(strategy_cards, selected_strategy, stp_output, final_report, tactical_card, content_guide)를 따른다.
+const TYPES = {
+  auto:     { name: '알아서 골라 주세요', desc: '적어 주신 내용을 보고 AI가 고릅니다', eta: '' },
+  strategy: { name: '종합 전략', desc: '시장 분석부터 전략 3가지와 보고서까지', eta: '1분 ~ 1분 30초', key: '종합_전략_수립',
+              steps: [['시장 분석', '비슷한 가게 무리와 우리 가게 위치를 찾아요', '약 5초'], ['가게 데이터 연결', '매출, 손님 구성을 전략 항목에 맞춰요', '약 3초'], ['전략 3가지 작성', '데이터 근거로 전략 카드를 만들어요', '약 30초'], ['보고서 작성', '추천 전략과 실행 계획을 정리해요', '약 5초']] },
+  tactic:   { name: '상황 전술', desc: '날씨나 행사에 맞춘 이번 주 대응', eta: '2분 ~ 2분 30초', key: '상황_전술_제안',
+              steps: [['시장 분석', '비슷한 가게 무리와 우리 가게 위치를 찾아요', '약 5초'], ['전략 3가지 작성', '데이터 근거로 전략 카드를 만들어요', '약 30초'], ['상황 정보 수집', '날씨 예보와 동네 행사를 찾아요', '약 30초'], ['전술 작성', '이번 주 할 일을 정리해요', '약 80초']] },
+  content:  { name: '콘텐츠 가이드', desc: '인스타그램 등 채널별 글과 사진 방향', eta: '1분 ~ 1분 30초', key: '콘텐츠_생성_가이드',
+              steps: [['시장 분석', '비슷한 가게 무리와 우리 가게 위치를 찾아요', '약 5초'], ['전략 작성', '콘텐츠의 바탕이 될 전략을 만들어요', '약 30초'], ['콘텐츠 가이드 작성', '분위기 사진과 채널별 가이드를 만들어요', '약 30초']] },
+};
+const EXAMPLES = [['비 오는 날 매출을 높일 방법을 알려줘', 'tactic'], ['인스타그램 콘텐츠 아이디어가 필요해', 'content'], ['우리 가게 마케팅 전략을 처음부터 짜 줘', 'strategy']];
+const R = {
+  selected_strategy: { title: '점심 직장인 세트로 회전율 높이기', expected_outcome: '점심 시간대 매출 건수 15% 증가 기대 (더미)', why: '직장 손님 비중이 48%로 가장 높고 점심 유동인구가 많은데, 객단가 대비 회전이 느립니다.' },
+  strategy_cards: [
+    { title: '점심 직장인 세트로 회전율 높이기', priority: 'high', positioning_concept: '12시에 줄 서지 않는 든든한 한 끼', strategy_4p: { product: '15분 안에 나오는 점심 세트 2종', price: '세트 9,900원, 5회 방문 시 1회 무료', place: '11시 30분 ~ 13시 30분 포장 전용 창구', promotion: '주변 사무실 단체 주문 쿠폰' }, expected_outcome: '점심 매출 건수 15% 증가 기대', data_evidence: ['직장 손님 비중 48% (더미)', '12시 유동인구가 하루 중 최대 (더미)', '객단가 구간 상위 50~75% (더미)'] },
+    { title: '단골 적립으로 재방문 늘리기', priority: 'medium', positioning_concept: '올 때마다 알아봐 주는 동네 식당', strategy_4p: { product: '단골 전용 반찬 추가', price: '10회 적립 시 메인 메뉴 1개', place: '매장 방문 손님 대상', promotion: '카카오톡 채널 친구 추가 시 첫 적립 2배' }, expected_outcome: '재방문 손님 비중 5%p 증가 기대', data_evidence: ['재방문 비중 64% (더미)', '신규 손님 비중 22% (더미)'] },
+    { title: '저녁 배달 메뉴 넓히기', priority: 'low', positioning_concept: '집에서도 먹는 그 집 맛', strategy_4p: { product: '배달 전용 2인 세트', price: '배달 최소 주문 15,000원', place: '배달 앱 2곳 입점', promotion: '첫 주문 3,000원 할인' }, expected_outcome: '배달 매출 비중 10%p 증가 기대', data_evidence: ['배달 매출 비중 낮음 (더미)', '저녁 거주 손님 수요 (더미)'] },
+  ],
+  stp_output: {
+    axes: ['가격대 (오른쪽일수록 높음)', '단골 성향 (위쪽일수록 높음)'],
+    cluster_profiles: [
+      { cluster_name: '가성비 회전형', characteristics: '가격이 낮고 손님 회전이 빠름', store_count: 84, pc1_mean: -1.6, pc2_mean: -0.6 },
+      { cluster_name: '동네 단골형', characteristics: '재방문이 많고 거주 손님 중심', store_count: 52, pc1_mean: -0.4, pc2_mean: 1.5 },
+      { cluster_name: '프리미엄 목적형', characteristics: '객단가가 높고 찾아오는 손님 중심', store_count: 31, pc1_mean: 1.8, pc2_mean: 0.4 },
+      { cluster_name: '유동 의존형', characteristics: '지나가는 손님 비중이 높음', store_count: 66, pc1_mean: 0.5, pc2_mean: -1.4 },
+    ],
+    store_current_position: { cluster_name: '동네 단골형', pc1_score: 0.4, pc2_score: 0.9 },
+  },
+  final_report: '<b>요약</b><br>샘플 식당 A는 단골이 많은 편이지만 점심 직장 손님 수요를 다 받지 못하고 있습니다. 점심 세트로 회전율을 높이는 전략을 먼저 권합니다.<br><br><b>실행 계획</b><br>· 1주차: 세트 메뉴 2종 확정과 가격 표기<br>· 2주차: 포장 전용 창구 운영 시작<br>· 3주차: 주변 사무실 단체 주문 쿠폰 배포',
+  tactical: { title: '토요일 비 예보: 포장과 배달로 손님을 잡으세요', signals: [['토요일 강수 확률', '80%'], ['예상 강수량', '20mm'], ['기간', '12/5 ~ 12/11'], ['지역', '샘플동']],
+              todo: [['목요일', '비 오는 날 전용 세트 문구 정하기', '국물 메뉴와 전을 묶은 2인 세트'], ['금요일 저녁', '카카오톡 채널과 인스타그램에 미리 알리기', '"비 오는 토요일, 포장 10% 할인"'], ['토요일', '포장 주문 창구 따로 운영', '11시 ~ 14시, 직원 1명 전담'], ['다음 주 월요일', '포장 주문 수 확인하고 다음 비 예보에 다시 쓰기', '']] },
+  content_guide: {
+    overall_strategy: '점심에 빨리 먹을 수 있는 든든한 한 끼라는 점을, 직장인이 보는 시간에 짧고 구체적으로 알립니다.',
+    brand_tone: ['든든한', '솔직한', '빠른', '동네 친구 같은'], target_audience: '샘플상권 주변에서 일하는 30~40대 직장인. 점심 메뉴를 11시쯤 휴대폰으로 찾습니다.',
+    mood_board: ['김 나는 국물', '나무 식탁', '점심 햇빛', '손으로 쓴 메뉴판', '포장 봉투'],
+    channels: [
+      { channel_name: '인스타그램', post_format: '릴스 15초 + 사진 1장', posting_frequency: '주 3회', best_time: '평일 11시', visual_direction: ['김 나는 장면 가까이', '자연광'], copy_examples: ['12시에 줄 서지 마세요. 11시 50분에 오시면 바로 드립니다.', '오늘 점심 세트 9,900원. 국, 밥, 반찬 셋.'], hashtags: ['샘플동맛집', '직장인점심', '점심세트'], content_tips: ['가격과 나오는 시간을 첫 줄에 적기', '메뉴판 사진보다 한 상 사진'] },
+      { channel_name: '카카오톡 채널', post_format: '쿠폰 메시지', posting_frequency: '주 1회', best_time: '목요일 10시 30분', visual_direction: ['쿠폰 금액이 크게 보이게'], copy_examples: ['이번 주 금요일 점심, 단체 주문 10% 할인 쿠폰입니다.'], hashtags: [], content_tips: ['한 메시지에 혜택 하나만'] },
+    ],
+    do_not_list: ['다른 가게와 직접 비교하는 표현', '확인되지 않은 건강 효과 문구', '너무 잦은 할인 알림'],
+  },
+};
+
+const $ = id => document.getElementById(id);
+const PRIORITY = { high: '먼저 할 일', medium: '다음 할 일', low: '여유 있을 때' };
+const COLORS = ['#257de0', '#f47230', '#00b894', '#f2a600']; // 무리 식별색: 차트 범주 팔레트 1~4번 고정 순서
+let type = 'auto', picked = 'strategy', timer;
+
+// 1. 요청 작성
+$('types').innerHTML = Object.entries(TYPES).map(([k, t]) => `<label><input type="radio" name="type" value="${k}" ${k === 'auto' ? 'checked' : ''}><b>${t.name}</b>${t.desc}${t.eta ? `<br>${t.eta}` : ''}</label>`).join('');
+$('examples').innerHTML = EXAMPLES.map(([q], i) => `<button type="button" data-i="${i}">${q}</button>`).join('');
+function refreshAsk(guess) {
+  if (guess) picked = guess;
+  const real = type === 'auto' ? picked : type;
+  $('situation').hidden = real !== 'tactic';
+  // 자유 입력일 때만: 의도 분류 결과를 시작 전에 보여 준다
+  $('intent').hidden = !(type === 'auto' && $('q').value.trim());
+  $('intent').innerHTML = `이 요청은 <b>${TYPES[picked].name}</b>(으)로 진행할게요. 다르게 하려면 아래에서 상담 종류를 직접 골라 주세요.`;
+  $('eta').textContent = type === 'auto' && !$('q').value.trim() ? '' : `${TYPES[real].eta} 걸려요`;
+}
+$('examples').onclick = e => { const b = e.target.closest('button'); if (!b) return; const [q, t] = EXAMPLES[b.dataset.i]; $('q').value = q; refreshAsk(t); };
+$('q').oninput = () => refreshAsk(/비|날씨|축제|행사/.test($('q').value) ? 'tactic' : /인스타|콘텐츠|글|사진/.test($('q').value) ? 'content' : 'strategy');
+$('types').onchange = e => { type = e.target.value; refreshAsk(); };
+$('mode').onclick = e => e.target.closest('button') && [...$('mode').children].forEach(b => b.setAttribute('aria-pressed', b === e.target));
+
+// 2. 진행 (목업: 단계마다 1.2초씩 넘긴다. 실제는 잡 상태 조회로 갱신)
+function run(real) {
+  const t = TYPES[real]; let i = 0, sec = 0;
+  $('req-q').textContent = ($('q').value.trim() && (type === 'auto' ? picked : type) === real && $('q').value.trim()) || EXAMPLES.find(e => e[1] === real)[0];
+  $('req-type').textContent = t.name;
+  $('run-title').textContent = `${t.name}을 만들고 있어요`.replace('가이드을', '가이드를');
+  $('run-eta').textContent = t.eta;
+  const paint = () => {
+    $('steps').innerHTML = t.steps.map(([name, what, est], n) => `<li class="${n < i ? 'done' : n === i ? 'now' : ''}"><div><b>${name}</b><small>${what}</small></div><span class="st">${n < i ? '끝남' : n === i ? '진행 중' : est}</span></li>`).join('');
+    $('meter').style.width = `${Math.min(100, (i + 0.5) / t.steps.length * 100)}%`;
+    $('elapsed').textContent = `0:${String(sec).padStart(2, '0')}`;
+  };
+  paint(); clearInterval(timer);
+  return { step: () => { i++; sec += 12; paint(); return i >= t.steps.length; }, at: n => { i = n; sec = 47; paint(); } };
+}
+function setState(s, auto) {
+  clearInterval(timer);
+  const real = ['strategy', 'tactic', 'content'].includes(s) ? s : type === 'auto' ? picked : type;
+  const r = run(real);
+  document.body.dataset.state = s;
+  [...$('states').children].forEach(b => b.setAttribute('aria-pressed', b.dataset.s === s));
+  if (s === 'running') { if (auto) timer = setInterval(() => r.step() && setState(real), 1200); else r.at(2); }
+  if (s === 'strategy') drawMap();
+  scrollTo(0, 0);
+}
+$('states').onclick = e => e.target.dataset.s && setState(e.target.dataset.s);
+$('start').onclick = () => setState('running', true);
+$('again').onclick = () => setState('ask');
+
+// 3-1. 종합 전략
+$('pick-title').textContent = `추천 전략: ${R.selected_strategy.title}`;
+$('pick-why').textContent = `${R.selected_strategy.why} ${R.selected_strategy.expected_outcome}.`;
+$('cards').innerHTML = R.strategy_cards.map(c => {
+  const pick = c.title === R.selected_strategy.title, p = c.strategy_4p;
+  return `<article class="panel card ${pick ? 'pick' : ''}"><h3>${c.title}${pick ? '<span class="tag pick">추천</span>' : ''}<span class="tag">${PRIORITY[c.priority]}</span></h3>
+    <blockquote>${c.positioning_concept}</blockquote>
+    <dl class="fourp"><dt>상품</dt><dd>${p.product}</dd><dt>가격</dt><dd>${p.price}</dd><dt>장소</dt><dd>${p.place}</dd><dt>알리기</dt><dd>${p.promotion}</dd></dl>
+    <p class="effect">${c.expected_outcome}</p>
+    <details><summary>데이터 근거 ${c.data_evidence.length}가지</summary><ul>${c.data_evidence.map(e => `<li>${e}</li>`).join('')}</ul></details></article>`;
+}).join('');
+$('clusters').innerHTML = R.stp_output.cluster_profiles.map((c, i) => `<li><i style="background:${COLORS[i]}"></i><span><b>${c.cluster_name}</b>${c.cluster_name === R.stp_output.store_current_position.cluster_name ? '<span class="tag pick">우리 가게</span>' : ''}<small>${c.characteristics}</small></span><span>${c.store_count}곳</span></li>`).join('');
+$('report').innerHTML = R.final_report;
+function drawMap() {
+  const s = R.stp_output, me = s.store_current_position, font = { family: getComputedStyle(document.body).fontFamily, size: 12, color: '#5b6474' };
+  const axis = title => ({ title: { text: title, font: { size: 12 } }, gridcolor: '#e7eaef', zerolinecolor: '#c2c8d2', showticklabels: false, range: [-3, 3] });
+  Plotly.react('map', [
+    ...s.cluster_profiles.map((c, i) => ({ type: 'scatter', mode: 'markers+text', x: [c.pc1_mean], y: [c.pc2_mean], name: c.cluster_name, text: [c.cluster_name], textposition: 'bottom center', textfont: { color: '#1b2333', size: 12 },
+      marker: { size: Math.sqrt(c.store_count) * 7, color: COLORS[i], opacity: 0.75, line: { color: '#fff', width: 2 } }, hovertemplate: `<b>${c.cluster_name}</b><br>${c.characteristics}<br>${c.store_count}곳<extra></extra>` })),
+    { type: 'scatter', mode: 'markers+text', x: [me.pc1_score], y: [me.pc2_score], name: '우리 가게', text: ['우리 가게'], textposition: 'middle right', textfont: { color: '#1b2333', size: 13 },
+      marker: { size: 14, symbol: 'diamond', color: '#1b2333', line: { color: '#fff', width: 2 } }, hovertemplate: `<b>우리 가게</b><br>${me.cluster_name}에 가까움<extra></extra>` },
+  ], { height: innerWidth < 600 ? 300 : 380, margin: { l: 36, r: 12, t: 8, b: 40 }, font, showlegend: false, paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)', xaxis: axis(s.axes[0]), yaxis: axis(s.axes[1]) },
+  { responsive: true, displayModeBar: false });
+}
+
+// 3-2. 상황 전술
+$('tac-title').textContent = R.tactical.title;
+$('signals').innerHTML = R.tactical.signals.map(([k, v]) => `<div class="signal">${k}<b>${v}</b></div>`).join('');
+$('todo').innerHTML = R.tactical.todo.map(([when, what, how]) => `<li><time>${when}</time><div><b>${what}</b><small>${how}</small></div></li>`).join('');
+
+// 3-3. 콘텐츠 가이드
+const g = R.content_guide, TILES = ['#8a5a44', '#b08968', '#d4a373', '#6b705c', '#a5a58d'];
+$('cg-strategy').textContent = g.overall_strategy;
+$('tone').innerHTML = g.brand_tone.map(t => `<span>${t}</span>`).join('');
+$('audience').textContent = g.target_audience;
+$('mood').innerHTML = g.mood_board.map((k, i) => `<figure style="background:${TILES[i]}">${k}</figure>`).join('');
+$('channels').innerHTML = g.channels.map(c => `<article class="panel"><h3>${c.channel_name}</h3>
+  <div class="facts"><div>형식<b>${c.post_format}</b></div><div>올리는 횟수<b>${c.posting_frequency}</b></div><div>올리기 좋은 시간<b>${c.best_time}</b></div></div>
+  <p class="sub">사진 방향: ${c.visual_direction.join(', ')}</p>
+  <h3>바로 쓸 수 있는 문구</h3>${c.copy_examples.map(x => `<div class="copy"><span>${x}</span><button class="btn ghost small" data-copy="${x}">복사</button></div>`).join('')}
+  ${c.hashtags.length ? `<div class="copy"><span class="hash">${c.hashtags.map(h => '#' + h).join(' ')}</span><button class="btn ghost small" data-copy="${c.hashtags.map(h => '#' + h).join(' ')}">복사</button></div>` : ''}
+  <details><summary>만들 때 요령 ${c.content_tips.length}가지</summary><ul>${c.content_tips.map(t => `<li>${t}</li>`).join('')}</ul></details></article>`).join('');
+$('avoid').innerHTML = g.do_not_list.map(x => `<li>${x}</li>`).join('');
+document.addEventListener('click', e => { const b = e.target.closest('[data-copy]'); if (!b) return; navigator.clipboard?.writeText(b.dataset.copy); b.textContent = '복사됨'; setTimeout(() => (b.textContent = '복사'), 1500); });
+
+refreshAsk(); setState('ask');
+</script>
+</body>
+</html>
