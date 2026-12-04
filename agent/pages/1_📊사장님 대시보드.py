@@ -7,18 +7,20 @@ import plotly.express as px
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 import numpy as np
+import sys
 from pathlib import Path
+
+sys.path.append(str(Path(__file__).parent.parent))
+import data_store
 
 @st.cache_data(ttl=3600)  # 1시간 캐싱
 def load_data():
     """데이터 로드 (캐싱 최적화)"""
     try:
-        base_path = Path(__file__).parent.parent.parent
-
-        # low_memory=False로 DtypeWarning 방지
-        flow_df = pd.read_csv(base_path / 'data/유동인구.csv', low_memory=False)
-        rent_df = pd.read_csv(base_path / 'data/임대료.csv', low_memory=False)
-        integrated_df = pd.read_csv(base_path / 'data/통합_제공데이터.csv', low_memory=False)
+        flow_df = data_store.load('유동인구')
+        # shortcut: 임대료.csv가 빈 파일이고 화면에서 안 쓰여 빈 DF로 둠, 임대료 데이터 확보 시 data_store.load('임대료')로 교체
+        rent_df = pd.DataFrame()
+        integrated_df = data_store.load('통합_제공데이터')
 
         # 기준일ID를 날짜로 변환
         if '기준일ID' in flow_df.columns:
@@ -34,16 +36,37 @@ def load_data():
         st.error(f"데이터 로드 실패: {e}")
         return None, None, None
 def get_store_district_code(store_info, flow_df):
-    """가맹점 주소로부터 행정동코드 매칭"""
-    store_address = str(store_info.get('가맹점주소', ''))
-    
-    if '행정동' in flow_df.columns:
-        for idx, row in flow_df[['행정동코드', '행정동']].drop_duplicates().iterrows():
-            dong_name = str(row['행정동'])
-            if dong_name in store_address:
-                return row['행정동코드']
-    
-    return flow_df['행정동코드'].iloc[0] if len(flow_df) > 0 else None
+    """가맹점 상권에 속한 행정동코드 목록. 상권을 모르면 None.
+
+    주소 문자열 매칭은 4,185곳 중 4,061곳이 실패해 첫 행정동으로 대체됐다. 유동인구 파일의 상권 컬럼으로 잇는다.
+    """
+    area = store_info.get('상권')
+    if pd.isna(area) or '상권' not in flow_df.columns:
+        return None
+    codes = flow_df.loc[flow_df['상권'] == area, '행정동코드'].unique().tolist()
+    return codes or None
+
+
+def _strength_scores(d):
+    """비즈니스 강점 6축 점수(행마다). 매장과 전체 평균이 같은 식을 쓰도록 한 곳에 둔다."""
+    def col(name, default):
+        if name not in d.columns:
+            return pd.Series(default, index=d.index, dtype=float)
+        return pd.to_numeric(d[name], errors='coerce').fillna(default)
+
+    months = col('가맹점 운영개월수 구간', 3)
+    level = lambda name: (7 - col(name, 3)) / 6 * 100
+    return pd.DataFrame({
+        '시장 경쟁력': ((100 - col('동일 업종 내 매출 순위 비율', 50)) + (100 - col('동일 상권 내 매출 순위 비율', 50))
+                    + col('동일 업종 매출금액 비율', 100).clip(upper=150)) / 3,
+        '고객 충성도': col('재방문 고객 비중', 0) * 0.7 + (col('거주 이용 고객 비율', 0) + col('직장 이용 고객 비율', 0)) * 0.3,
+        '성장 잠재력': col('신규 고객 비중', 0) * 0.5 + col('유동인구 이용 고객 비율', 0) * 0.3 + (7 - months) / 6 * 100 * 0.2,
+        '수익성': level('객단가 구간') * 0.4 + level('매출금액 구간') * 0.4 + level('취소율 구간') * 0.2,
+        '디지털 활용': (col('배달매출금액 비율', 0) * 2).clip(upper=100),
+        '사업 안정성': (months / 6 * 100).clip(upper=100) * 0.6
+                    + (100 - (col('동일 업종 내 해지 가맹점 비중', 0) + col('동일 상권 내 해지 가맹점 비중', 0)) / 2) * 0.4,
+    })
+
 
 def create_business_strength_radar(df, store_id):
     """비즈니스 강점 분석 레이더 차트 + 상세 인사이트"""
@@ -104,15 +127,10 @@ def create_business_strength_radar(df, store_id):
         '사업 안정성': business_stability
     }
     
-    # 전체 평균 계산 (NaN 안전하게 처리)
-    avg_metrics = {
-        '시장 경쟁력': 50,
-        '고객 충성도': safe_get(df['재방문 고객 비중'].mean(), 50),
-        '성장 잠재력': safe_get(df['신규 고객 비중'].mean(), 50),
-        '수익성': 50,
-        '디지털 활용': safe_get(df['배달매출금액 비율'].mean() * 2, 50),
-        '사업 안정성': 50
-    }
+    # 전체 평균: 매장 점수와 같은 식을 전체 행에 적용 (이전에는 3축이 50 고정, 3축은 다른 식이었음)
+    avg_metrics = _strength_scores(df).mean().to_dict()
+    assert all(abs(metrics[k] - v) < 1e-6 for k, v in _strength_scores(recent_data.to_frame().T).iloc[0].items()), \
+        "매장 점수 식과 _strength_scores 가 어긋남"
     
     # 상세 설명 생성
     metric_explanations = {
@@ -299,7 +317,8 @@ def create_sales_trend_comparison(df, store_id):
     # 업종 및 상권 정보
     industry = recent_data.get('업종', None)
     area = recent_data.get('상권', None)
-    
+    industry, area = (None if pd.isna(v) else v for v in (industry, area))  # 결측(pd.NA)은 if 판정에서 오류가 난다
+
     # 3개 그룹으로 나눔
     group1 = ['배달매출금액 비율', '동일 업종 매출금액 비율', '동일 업종 매출건수 비율',
               '동일 업종 내 매출 순위 비율', '동일 상권 내 매출 순위 비율']
@@ -312,7 +331,7 @@ def create_sales_trend_comparison(df, store_id):
     
     groups = [group1, group2, group3]
     titles = ['🏆 경쟁력 지표', '📊 운영 지표', '👥 고객 구성']
-    subtexts = ['(업종/상권 평균 대비)', '(1=우수, 6=부진)', '(고객 비중 %)']
+    subtexts = ['(업종/상권 평균 대비)', '(바깥쪽일수록 우수)', '(고객 비중 %)']
     
     # 평균 계산 (업종 또는 상권)
     if industry:
@@ -339,7 +358,8 @@ def create_sales_trend_comparison(df, store_id):
         mean_vals = avg_data[valid_cols].astype(float).values
         
         # 구간 지표는 역전환 (1이 좋음, 6이 나쁨 -> 역전)
-        if '구간' in title or '구간' in subtext:
+        # 제목·부제에는 '구간'이 없어 반전이 한 번도 적용되지 않았다. 컬럼명으로 판단한다
+        if '구간' in ' '.join(valid_cols):
             store_vals = 7 - store_vals
             mean_vals = 7 - mean_vals
         
@@ -497,7 +517,9 @@ def create_sales_trend_comparison(df, store_id):
         rank_comment = f"**{industry}** 업종 내에서 상위 **{industry_rank:.1f}%** 📈로 **하위권**에 머물고 있어 개선이 시급합니다."
         rank_suggestion = "경쟁사 벤치마킹과 차별화된 가치 제안을 통해 순위 개선에 집중해야 합니다."
 
-    if area_rank <= 30:
+    if pd.isna(area_rank):
+        area_comment = "상권 내 순위 정보가 없어 상권 비교는 하지 않았습니다."
+    elif area_rank <= 30:
         area_comment = f"**{area}** 상권 내에서는 상위 **{area_rank:.1f}%** 로 지역 내 입지가 견고합니다."
     elif area_rank <= 50:
         area_comment = f"**{area}** 상권 내에서는 상위 **{area_rank:.1f}%** 로 중간 수준의 경쟁력을 보입니다."
@@ -836,7 +858,8 @@ def create_retention_chart(df, store_id):
     return fig
 def create_flow_analysis_dashboard(flow_df, district_code, store_info):
     """유동인구 종합 분석 대시보드"""
-    district_data = flow_df[flow_df['행정동코드'] == district_code].copy()
+    # shortcut: 상권에 속한 행정동(1~2개)의 평균, 합계가 필요하면 상권 단위로 먼저 합산
+    district_data = flow_df[flow_df['행정동코드'].isin(district_code)].copy()
     
     if district_data.empty:
         return None, None, None
@@ -1026,7 +1049,8 @@ def create_flow_gender_ratio(district_data):
 
 def analyze_flow_insights(flow_df, district_code, store_info):
     """유동인구 기반 인사이트 분석"""
-    district_data = flow_df[flow_df['행정동코드'] == district_code].copy()
+    # shortcut: 상권에 속한 행정동(1~2개)의 평균, 합계가 필요하면 상권 단위로 먼저 합산
+    district_data = flow_df[flow_df['행정동코드'].isin(district_code)].copy()
     
     if district_data.empty:
         return []
@@ -1675,7 +1699,7 @@ def main():
                 flow_insights = analyze_flow_insights(flow_df, district_code, store_info)
                 
             else:
-                st.info("행정동 매칭 실패")
+                st.info("유동인구 데이터 없음 (상권 정보가 없는 가맹점)")
         else:
             st.info("유동인구 데이터 없음")
     

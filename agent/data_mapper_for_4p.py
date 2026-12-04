@@ -74,44 +74,17 @@ class DataLoaderFor4P:
 
     def load_all(self):
         """전체 데이터 로드 - 여러 인코딩 시도"""
-        encodings = ['utf-8-sig', 'cp949', 'euc-kr', 'utf-8']
+        # 인코딩 폴백·parquet·원격 다운로드·프로세스 캐시는 data_store가 처리
+        import data_store
 
         try:
-            # DS2: 이용정보
-            for enc in encodings:
+            for attr, name in (("ds2", "store_monthly_sales_operations"),
+                               ("ds3", "store_monthly_customer_profile"),
+                               ("df_final", "store_analysis_features")):
                 try:
-                    self.ds2 = pd.read_csv(
-                        self.data_dir / "store_monthly_sales_operations.csv",
-                        encoding=enc
-                    )
-                    print(f"   DS2 로드 성공 (encoding={enc})")
-                    break
-                except:
-                    continue
-
-            # DS3: 고객정보
-            for enc in encodings:
-                try:
-                    self.ds3 = pd.read_csv(
-                        self.data_dir / "store_monthly_customer_profile.csv",
-                        encoding=enc
-                    )
-                    print(f"   DS3 로드 성공 (encoding={enc})")
-                    break
-                except:
-                    continue
-
-            # DF: 최종 데이터
-            for enc in encodings:
-                try:
-                    self.df_final = pd.read_csv(
-                        self.data_dir / "store_analysis_features.csv",
-                        encoding=enc
-                    )
-                    print(f"   DF 로드 성공 (encoding={enc})")
-                    break
-                except:
-                    continue
+                    setattr(self, attr, data_store.load(name))
+                except Exception as e:
+                    print(f"   ⚠️ {name} 로드 실패: {e}")
 
             # 로드 실패한 파일 체크
             if self.ds2 is None:

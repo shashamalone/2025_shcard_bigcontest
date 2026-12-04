@@ -32,7 +32,7 @@
 본 시스템은 3가지 작업 유형을 지원하며, **Top-Level Supervisor** 에이전트가 사용자의 요청을 분석하여 최적의 워크플로우로 작업을 라우팅합니다.
 
 ### 1. 전체 워크플로우 (High-Level Workflow)
-<img width="1280" height="720" alt="Agent_최종" src="https://github.com/user-attachments/assets/f4445f06-5e3e-4937-9b94-5fcacd391b6c" />
+<img width="1280" width="100%" alt="Agent_최종" src="./doc/images/Total_Structure.png" />
 
 
 ### 2. 에이전트 및 역할 (Agents & Roles)
@@ -289,6 +289,25 @@ print(result_2)
     python -m streamlit run "agent/장사친구 서비스 소개.py"
     ```
 2.  브라우저에서 `http://localhost:8501`로 접속합니다.
+
+### 4\. 웹 대시보드 (Next.js, `web/`)
+
+사장님 대시보드를 서버 없는 정적 웹앱으로 옮긴 화면입니다. 차트 수치는 미리 계산한 JSON(`web/public/dashboard/`)을 읽습니다.
+
+- 공개 주소: https://jangsa-chingu.vercel.app (가맹점 지정: `?store=<가맹점구분번호>`)
+- "AI 마케팅 상담" 메뉴는 Streamlit 에이전트 화면으로 연결하는 자리입니다. 기존 주소(https://2025bigcon-bizfriends.streamlit.app/)가 2026-12-04 기준 열리지 않아 지금은 "준비 중"으로 표시합니다. 주소가 열리면 `web/app/page.tsx` 의 `AGENT_URL` 을 채우고 다시 배포합니다(무료 호스팅은 처음 열 때 1분쯤 걸릴 수 있음).
+
+```bash
+# 1. 수치 다시 계산 (데이터나 agent/pages/1_📊사장님 대시보드.py 의 계산식이 바뀌었을 때, 약 4분)
+python scripts/build_dashboard_json.py
+
+# 2. 로컬 실행 / 정적 빌드(web/out)
+cd web && npm install && npm run dev
+npm run build
+
+# 3. 배포 (파일이 4천 개가 넘어 무료 플랜에서는 묶음 업로드가 필요)
+npx vercel deploy --prod --archive=tgz
+```
 
 
 

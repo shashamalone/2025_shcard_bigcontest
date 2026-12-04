@@ -376,11 +376,8 @@ st.markdown("""
 def load_store_list():
     """가맹점 목록 로드"""
     try:
-        data_dir = Path(__file__).parent.parent.parent / "data"
-        df = pd.read_csv(
-            data_dir / "store_segmentation_final_re.csv",
-            encoding='utf-8-sig'
-        )
+        import data_store  # agent/ 는 상단 sys.path.append로 이미 경로에 있음
+        df = data_store.load("store_segmentation_final_re")
 
         df = df[['가맹점구분번호', '가맹점명', '업종', '상권']].copy()
         df = df.dropna(subset=['가맹점구분번호', '가맹점명', '업종'])

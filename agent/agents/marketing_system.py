@@ -46,8 +46,12 @@ from pydantic import BaseModel, Field
 # Configuration
 # ============================================================================
 
+import sys as _sys_path_guard
+_sys_path_guard.path.append(str(Path(__file__).resolve().parent.parent))  # agent/ (data_store)
+import data_store
+
 MODEL_NAME = "gemini-2.5-flash"
-DATA_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "data")
+DATA_DIR =os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "data")
 
 # ============================================================================
 # 1. Data Models
@@ -201,22 +205,12 @@ class PrecomputedPositioningLoader:
     def load_all_data(self):
         """데이터 로드"""
         try:
-            self.pca_loadings = pd.read_csv(
-                self.data_dir / "pca_components_by_industry.csv",
-                encoding='utf-8-sig'
-            )
+            self.pca_loadings = data_store.load("pca_components_by_industry")
+            self.cluster_profiles = data_store.load("kmeans_clusters_by_industry")
 
-            self.cluster_profiles = pd.read_csv(
-                self.data_dir / "kmeans_clusters_by_industry.csv",
-                encoding='utf-8-sig'
-            )
-
-            # store_segmentation_final_re.csv에 이미 모든 필요한 컬럼이 있음
+            # store_segmentation_final_re에 이미 모든 필요한 컬럼이 있음
             # (가맹점구분번호, 가맹점명, 업종, 상권, pc1_x, pc2_y, cluster_id, n_clusters 등)
-            self.store_positioning = pd.read_csv(
-                self.data_dir / "store_segmentation_final_re.csv",
-                encoding='utf-8-sig'
-            )
+            self.store_positioning = data_store.load("store_segmentation_final_re")
 
             # cluster metadata 생성
             self._generate_cluster_metadata()
