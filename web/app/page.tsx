@@ -1,77 +1,17 @@
 'use client';
-import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import Chart from '../components/Chart';
+import { Card, Chevron, Empty, Key, Md, Note, SectionHead, TopBar, plain } from '../components/ui';
 import { ageLabel, buildCharts } from '../lib/charts';
 import { getJSON, type FlowData, type StoreData, type StoreIndex, type Trace } from '../lib/data';
 
 // 화면 구성과 말투는 doc/design/README.md(Owner's Edit) 를 따른다: 상단 바 → 페이지 머리 → 요약 : 추천 액션 → 지표 4개 → 상세 분석.
-// AI 에이전트는 Python(Streamlit) 그대로 두고 메뉴에서 그 공개 주소로 보낸다.
-// 기존 주소(2025bigcon-bizfriends.streamlit.app)가 2026-12-04 기준 404 라 비워 둔다. 주소가 열리면 여기에 채운다(비어 있으면 '준비 중' 표시).
-const AGENT_URL: string = '';
 const BIN: Record<number, [string, string]> = { 1: ['상위', '10'], 2: ['상위', '10~25'], 3: ['상위', '25~50'], 4: ['상위', '50~75'], 5: ['상위', '75~90'], 6: ['하위', '10'] };
 const KPIS = [['sales', '매출 금액'], ['count', '매출 건수'], ['customers', '손님 수'], ['ticket', '객단가']] as const;
 const grade = (s: number) => (s >= 70 ? '우수' : s >= 50 ? '양호' : '개선 필요');
 const ym = (s: string) => { const [y, m] = s.split('-'); return `${y}년 ${Number(m)}월`; };
 
-// 원본 문구의 이모지는 화면에서 뺀다 (디자인 시스템: 이모지를 쓰지 않는다)
-const plain = (s = '') => s.replace(/[\p{Extended_Pictographic}️]/gu, '').replace(/ {2,}/g, ' ').trim();
-const esc = (s: string) => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c] as string);
-// 원본 해석 문구(마크다운 일부)를 HTML 로. 먼저 escape 하고 굵게·목록만 바꾼다. 가맹점명 가림표(*)는 굵게 표시로 보지 않는다.
-const md = (s = '') => esc(plain(s)).replace(/&lt;(\/?)b&gt;/g, '<$1b>').replace(/\*\*([^*\n]+?)\*\*/g, '<b>$1</b>').replace(/^\s*#+\s*(.+)$/gm, '<b>$1</b>').replace(/^\s*&gt;\s?/gm, '').replace(/^\s*---\s*$/gm, '')
-  .replace(/^\s*[-•]\s+/gm, '· ').trim().replace(/\n\s*\n+/g, '<br><br>').replace(/\n/g, '<br>');
-const Md = ({ text }: { text?: string | null }) => (text ? <div className="jc-md" dangerouslySetInnerHTML={{ __html: md(text) }} /> : null);
-
-const Chevron = () => <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6 8 10.5 12.5 6" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>;
-const Note = ({ children, attention }: { children: ReactNode; attention?: boolean }) => <p className={`oe-note body${attention ? ' oe-note--attention' : ''}`}><span>{children}</span></p>;
-const Key = ({ children }: { children: ReactNode }) => <strong className="oe-key">{children}</strong>;
 const Legend = ({ compare }: { compare: string }) => <p className="oe-legend meta"><span><span className="oe-dot" />내 가게</span><span><i className="oe-legend__dash" />{compare}</span></p>;
-
-function Card({ title, sub, aside, children }: { title: string; sub?: string; aside?: ReactNode; children: ReactNode }) {
-  return (
-    <section className="oe-card">
-      <header className="oe-card__head">
-        <div className="oe-card__heading"><h3 className="oe-card__title card-title">{title}</h3>{sub && <p className="oe-card__sub meta">{sub}</p>}</div>
-        {aside && <div className="oe-card__aside">{aside}</div>}
-      </header>
-      <div className="oe-card__body">{children}</div>
-    </section>
-  );
-}
-const SectionHead = ({ eyebrow, title, note }: { eyebrow: string; title: string; note?: string }) => (
-  <header className="oe-section-head">
-    <div className="oe-section-head__text"><p className="oe-section-head__eyebrow eyebrow">{eyebrow}</p><h2 className="oe-section-head__title section-title">{title}</h2></div>
-    {note && <p className="oe-section-head__note meta">{note}</p>}
-  </header>
-);
-const Empty = ({ title, body }: { title: string; body: string }) => (
-  <div className="oe-empty"><p className="oe-empty__eyebrow eyebrow">NOT ENOUGH DATA</p><p className="oe-empty__title card-title">{title}</p><p className="oe-empty__body body-sm">{body}</p></div>
-);
-
-function StoreSearch({ stores, onPick }: { stores: StoreIndex[]; onPick: (id: string) => void }) {
-  const [q, setQ] = useState('');
-  const [open, setOpen] = useState(false);
-  const matches = useMemo(() => {
-    const t = q.trim();
-    return t ? stores.filter(s => `${s.name} ${s.industry} ${s.area ?? ''} ${s.id}`.includes(t)).slice(0, 30) : [];
-  }, [q, stores]);
-  const pick = (id: string) => { onPick(id); setQ(''); setOpen(false); };
-  return (
-    <div className="jc-search" onBlur={e => !e.currentTarget.contains(e.relatedTarget) && setOpen(false)}>
-      <input type="search" aria-label="가맹점 검색" placeholder={`가맹점 이름, 업종, 상권으로 찾기 (${stores.length.toLocaleString()}곳)`} value={q}
-        onChange={e => { setQ(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)}
-        onKeyDown={e => { if (e.key === 'Enter' && matches[0]) pick(matches[0].id); if (e.key === 'Escape') setOpen(false); }} />
-      {open && q.trim() && (
-        // mousedown 을 막아야 입력창이 포커스를 잃지 않고 클릭이 닿는다 (Safari)
-        <ul className="jc-results" onMouseDown={e => e.preventDefault()}>
-          {matches.map(s => (
-            <li key={s.id}><button type="button" onClick={() => pick(s.id)}>{s.name}<small>{s.industry} / {s.area ?? '상권 정보 없음'}</small></button></li>
-          ))}
-          {!matches.length && <li className="none">찾는 가맹점이 없어요. 이름 앞 글자나 업종, 상권으로 다시 찾아보세요.</li>}
-        </ul>
-      )}
-    </div>
-  );
-}
 
 // 범주별 비중. 시리즈 색은 시스템의 세 단계(내 가게, 두 번째, 비교)만 쓴다.
 const SHARE_COLORS = ['var(--chart-mine)', 'var(--chart-2)', 'var(--chart-compare)'];
@@ -149,17 +89,7 @@ export default function Page() {
 
   return (
     <div className="oe"><div className="oe-page">
-      <div className="oe-topbar">
-        <div className="oe-topbar__store"><span className="jc-brand card-title">장사친구</span></div>
-        <StoreSearch stores={stores} onPick={setId} />
-        <nav className="oe-tabs" aria-label="화면">
-          <a className="oe-tab tab" href="/" aria-current="page" aria-selected="true">가게 성적표</a>
-          {AGENT_URL
-            ? <a className="oe-tab tab" href={AGENT_URL} target="_blank" rel="noopener" aria-selected="false">AI 마케팅 상담</a>
-            : <span className="oe-tab tab" aria-disabled="true">AI 마케팅 상담 <span className="oe-flag flag">준비 중</span></span>}
-        </nav>
-        <p className="oe-topbar__status meta">신한카드 가맹점 데이터 기준</p>
-      </div>
+      <TopBar stores={stores} onPick={setId} active="report" storeId={id} />
 
       <header className="oe-pagehead">
         <div className="oe-pagehead__text">
@@ -182,7 +112,6 @@ export default function Page() {
 
       <footer className="jc-foot meta">
         <p>신한카드 가맹점 데이터(2023년 1월 ~ 2024년 12월 전체 기간)와 서울 생활인구(2025년 8월)로 계산했어요. 가맹점 이름은 일부 가려져 있어요.</p>
-        {AGENT_URL && <p>AI 마케팅 상담은 별도 화면에서 열려요. 한동안 쓰지 않았다면 처음 열 때 1분쯤 걸릴 수 있어요.</p>}
       </footer>
     </div></div>
   );
@@ -247,9 +176,7 @@ function Report({ d, flow, figs, tab, setTab, detailOpen, setDetailOpen }: Repor
                 <p className="oe-action__why body-sm">기준을 벗어난 지표가 없어요. 아래 상세 분석에서 흐름을 살펴보세요.</p>
               </>
             )}
-            {AGENT_URL && (
-              <div className="oe-action__foot"><span /><div className="oe-action__actions"><a className="oe-btn oe-btn--primary label" href={AGENT_URL} target="_blank" rel="noopener">AI 마케팅 상담 받기</a></div></div>
-            )}
+            <div className="oe-action__foot"><span className="meta oe-muted">AI 가 가게 데이터로 전략을 더 짜 드려요</span><div className="oe-action__actions"><a className="oe-btn oe-btn--primary label" href={`/agent/?store=${d.id}`}>AI 마케팅 상담 받기</a></div></div>
           </section>
         </div>
         <div className="oe-kpis">
