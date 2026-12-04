@@ -77,3 +77,6 @@ a { color: var(--key-text); }
   .jc-search { flex-basis: 100%; }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+/* 페이지 폭: 이전 디자인과 같게 가운데 1200px (시스템 기본 1600px 은 1440px 화면에서 너무 퍼져 보임) */
+.oe .oe-page { max-width: 1200px; padding-left: var(--space-16); padding-right: var(--space-16); }
