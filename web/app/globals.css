@@ -124,8 +124,81 @@ a { color: var(--key-text); }
 .oe-progress.wide { max-width: none; }
 .ag-sec { color: var(--ink-secondary); }
 .ag-push { margin-top: auto; color: var(--muted); }
+/* 보기 전환(결과 버전 / 목업 버전)과 마우스를 올리면 뜨는 안내 */
+.ag-view { display: inline-flex; gap: var(--space-2); padding: var(--space-2); background: var(--surface-sunken); border-radius: var(--radius-md); }
+.ag-view__item { position: relative; }
+.ag-view button { height: var(--control-32); padding: 0 var(--space-16); border: 0; background: none; border-radius: var(--radius-sm); color: var(--ink-tertiary); cursor: pointer; white-space: nowrap; }
+.ag-view button[aria-pressed="true"] { background: var(--canvas); color: var(--ink); }
+.ag-tip { position: absolute; z-index: 6; right: 0; top: calc(100% + var(--space-8)); width: min(300px, calc(100vw - var(--space-32))); padding: var(--space-8) var(--space-12);
+  background: var(--ink); color: var(--canvas); border-radius: var(--radius-md); text-align: left; visibility: hidden; opacity: 0; transition: opacity .12s; pointer-events: none; }
+.ag-view__item:hover .ag-tip, .ag-view__item:focus-within .ag-tip { visibility: visible; opacity: 1; }
+.ag-ask .ag-start + .ag-start { margin-top: calc(var(--space-4) * -1); }
 @media (max-width: 900px) {
   .ag-row, .ag-3, .ag-facts { grid-template-columns: minmax(0, 1fr); }
   .ag-ask { position: static; }
   .ag-mood { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+/* 상단 바의 내 가게와 '가게 바꾸기' */
+.jc-mine { display: flex; align-items: baseline; gap: var(--space-8); flex-wrap: wrap; margin: 0; color: var(--muted); min-width: 0; }
+.jc-mine b { color: var(--ink); font-weight: 600; }
+.jc-mine a { text-decoration: none; }
+
+/* ---------- 온보딩 (/welcome/) ---------- */
+.ob { min-height: 100vh; display: grid; place-items: center; padding: var(--space-16); background: var(--surface-page); }
+.ob-card { width: 100%; max-width: 560px; min-height: min(680px, calc(100vh - var(--space-32))); display: flex; flex-direction: column; gap: var(--space-24);
+  padding: var(--space-24); background: var(--canvas); border-radius: var(--radius-lg); }
+.ob-body { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: var(--space-12); min-width: 0; }
+.ob-eyebrow { color: var(--ink-tertiary); margin: 0; }
+.ob-title { color: var(--ink); margin: 0; }
+.ob-desc { color: var(--ink-secondary); margin: 0; }
+.ob-hint { color: var(--muted); margin: 0; }
+.ob-wide { width: 100%; }
+/* 소개 그림: 새 그림 대신 화면 조각을 작게 놓는다 */
+.ob-art { display: grid; place-items: center; min-height: 220px; margin-bottom: var(--space-12); padding: var(--space-24); background: var(--surface-sunken); border-radius: var(--radius-lg); }
+.ob-art__col { display: grid; justify-items: center; gap: var(--space-20); }
+.ob-art__card { width: min(100%, 320px); display: grid; gap: var(--space-12); padding: var(--space-16); background: var(--canvas); border-radius: var(--radius-md); color: var(--ink); }
+.ob-art__card p { margin: 0; }
+.ob-quote { color: var(--muted); }
+.ob-bar { display: grid; grid-template-columns: 4em minmax(0, 1fr); align-items: center; gap: var(--space-12); color: var(--ink-tertiary); }
+.ob-bar .oe-bar__fill { background: var(--key); }
+/* 아래: 진행 점(왼쪽), Skip 과 화살표(오른쪽) */
+.ob-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--space-12); }
+.ob-dots { display: flex; gap: var(--space-6); margin: 0; }
+.ob-dots i { width: var(--space-6); height: var(--space-6); border-radius: var(--radius-full); background: var(--rule); }
+.ob-dots i.on { width: var(--space-16); background: var(--ink); }
+.ob-actions { display: flex; align-items: center; gap: var(--space-4); }
+.ob-text { appearance: none; border: 0; background: transparent; padding: var(--space-8) var(--space-12); color: var(--muted); cursor: pointer; border-radius: var(--radius-md); }
+.ob-text:hover, .ob-text:focus-visible { color: var(--ink); }
+.ob-next { appearance: none; border: 0; display: inline-flex; align-items: center; justify-content: center; gap: var(--space-4); min-width: 44px; height: 44px; padding: 0 var(--space-12);
+  margin-left: var(--space-4); border-radius: var(--radius-full); background: var(--key); color: var(--on-key); cursor: pointer; }
+.ob-next:hover { background: var(--key-hover); }
+.ob-next:disabled { background: var(--surface-sunken); color: var(--muted); cursor: default; }
+.ob-next svg { width: var(--space-16); height: var(--space-16); transform: rotate(-90deg); }
+/* 가맹점 드롭다운 */
+.ob-pick { position: relative; }
+.ob-pick__button { appearance: none; width: 100%; min-height: 48px; display: flex; align-items: center; justify-content: space-between; gap: var(--space-12); padding: var(--space-8) var(--space-16);
+  text-align: left; color: var(--ink-secondary); background: var(--canvas); border: var(--stroke-1) solid var(--field-border); border-radius: var(--radius-md); cursor: pointer; }
+.ob-pick__button b { color: var(--ink); font-weight: 600; }
+.ob-pick__button svg { width: var(--space-16); height: var(--space-16); flex: none; }
+.ob-pick__button[aria-expanded="true"] svg { transform: rotate(180deg); }
+.ob-pick__panel { position: absolute; z-index: 5; left: 0; right: 0; top: calc(100% + var(--space-4)); display: grid; gap: var(--space-8); padding: var(--space-12);
+  background: var(--canvas); border: var(--stroke-1) solid var(--rule); border-radius: var(--radius-md); box-shadow: 0 8px 24px rgba(2,32,71,0.08); }
+.ob-pick__list { list-style: none; margin: 0; padding: 0; max-height: 240px; overflow: auto; }
+.ob-pick__list button { appearance: none; width: 100%; display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-12); padding: var(--space-8); text-align: left;
+  border: 0; background: none; color: var(--ink); border-radius: var(--radius-sm); cursor: pointer; }
+.ob-pick__list button > span { display: inline-flex; align-items: center; gap: var(--space-6); font-weight: 600; }
+.ob-pick__list button:hover:not(:disabled), .ob-pick__list button:focus-visible { background: var(--surface-sunken); }
+.ob-pick__list button:disabled { color: var(--muted); cursor: default; opacity: .55; }
+.ob-pick__list button:disabled > span { font-weight: 400; }
+.ob-pick__list small { font: var(--text-meta); color: var(--muted); white-space: nowrap; }
+.ob-pick__list li[aria-selected="true"] button { background: var(--key-weak); }
+/* 사업자 등록증 올리기 */
+.ob-drop { display: flex; align-items: center; gap: var(--space-12); flex-wrap: wrap; padding: var(--space-20); color: var(--ink-tertiary); border: var(--stroke-1) dashed var(--field-border); border-radius: var(--radius-md); cursor: pointer; }
+.ob-drop input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.ob-drop:focus-within { border-color: var(--key); }
+@media (max-width: 600px) {
+  .ob { padding: 0; }
+  .ob-card { min-height: 100vh; border-radius: 0; padding: var(--space-20) var(--space-16); }
+  .ob-pick__list small { white-space: normal; text-align: right; }
 }

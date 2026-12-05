@@ -3,8 +3,8 @@ import type { ReactNode } from 'react';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: '장사친구 | 가게 성적표',
-  description: '우리 가게의 경쟁력, 손님 구성, 동네 유동인구를 한 화면에서 봅니다.',
+  title: '장사친구 | 사장님 마케팅 에이전트',
+  description: '공공데이터 분석 결과로 우리 가게를 진단하고 마케팅 전략을 만들어 드립니다.',
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

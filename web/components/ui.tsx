@@ -63,18 +63,19 @@ export function StoreSearch({ stores, onPick }: { stores: StoreIndex[]; onPick: 
   );
 }
 
-// 상단 바: 서비스 이름, 가맹점 검색, 화면 탭. 탭은 고른 가맹점을 들고 넘어간다.
-export function TopBar({ stores, onPick, active, storeId }: { stores: StoreIndex[]; onPick: (id: string) => void; active: 'report' | 'agent'; storeId: string | null }) {
-  const q = storeId ? `?store=${storeId}` : '';
+// 상단 바: 서비스 이름, 내 가게(온보딩에서 고른 가게, lib/store.ts), 화면 탭.
+// 가게는 여기서 검색해 바꾸지 않고 '가게 바꾸기'로 온보딩의 가게 선택으로 돌아간다. StoreSearch 는 전체 가맹점을 열 때 다시 쓴다.
+export function TopBar({ stores, active, storeId }: { stores: StoreIndex[]; active: 'report' | 'agent'; storeId: string | null }) {
+  const s = stores.find(x => x.id === storeId);
   return (
     <div className="oe-topbar">
       <div className="oe-topbar__store"><span className="jc-brand card-title">장사친구</span></div>
-      <StoreSearch stores={stores} onPick={onPick} />
+      <p className="jc-mine body-sm">{s && <><b>{s.name}</b><span>{s.industry} · {s.area ?? '상권 정보 없음'}</span></>}<a className="label" href="/welcome/?step=store">가게 바꾸기</a></p>
       <nav className="oe-tabs" aria-label="화면">
-        <a className="oe-tab tab" href={`/${q}`} aria-current={active === 'report' ? 'page' : undefined} aria-selected={active === 'report'}>가게 성적표</a>
-        <a className="oe-tab tab" href={`/agent/${q}`} aria-current={active === 'agent' ? 'page' : undefined} aria-selected={active === 'agent'}>AI 마케팅 상담</a>
+        <a className="oe-tab tab" href="/" aria-current={active === 'report' ? 'page' : undefined} aria-selected={active === 'report'}>가게 성적표</a>
+        <a className="oe-tab tab" href="/agent/" aria-current={active === 'agent' ? 'page' : undefined} aria-selected={active === 'agent'}>AI 마케팅 상담</a>
       </nav>
-      <p className="oe-topbar__status meta">신한카드 가맹점 데이터 기준</p>
+      <p className="oe-topbar__status meta">공공데이터 분석 결과 기준</p>
     </div>
   );
 }

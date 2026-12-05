@@ -4,6 +4,7 @@ import Chart from '../components/Chart';
 import { Card, Chevron, Empty, Key, Md, Note, SectionHead, TopBar, plain } from '../components/ui';
 import { ageLabel, buildCharts } from '../lib/charts';
 import { getJSON, type FlowData, type StoreData, type StoreIndex, type Trace } from '../lib/data';
+import { goWelcome, myStore } from '../lib/store';
 
 // 화면 구성과 말투는 doc/design/README.md(Owner's Edit) 를 따른다: 상단 바 → 페이지 머리 → 요약 : 추천 액션 → 지표 4개 → 상세 분석.
 const BIN: Record<number, [string, string]> = { 1: ['상위', '10'], 2: ['상위', '10~25'], 3: ['상위', '25~50'], 4: ['상위', '50~75'], 5: ['상위', '75~90'], 6: ['하위', '10'] };
@@ -67,8 +68,8 @@ export default function Page() {
     setMobile(window.innerWidth < 600);
     getJSON<StoreIndex[]>('stores.json').then(list => {
       setStores(list);
-      const want = new URLSearchParams(location.search).get('store');
-      setId(list.some(s => s.id === want) ? want : list[0]?.id ?? null);
+      const mine = myStore(list); // 온보딩에서 고른 가게만 보여 준다. 없으면 온보딩으로
+      if (mine) setId(mine); else goWelcome();
     }).catch(() => setError('가맹점 목록을 불러오지 못했어요. 새로고침해 주세요.'));
   }, []);
 
@@ -80,7 +81,6 @@ export default function Page() {
       const f = s.area ? await getJSON<FlowData>(`flow/${encodeURIComponent(s.area)}.json`).catch(() => null) : null;
       if (!alive) return;
       setD(s); setFlow(f); setTab(0);
-      history.replaceState(null, '', `?store=${id}`);
     }).catch(() => alive && setError('이 가맹점 자료를 불러오지 못했어요. 다른 가맹점을 골라 주세요.'));
     return () => { alive = false; };
   }, [id]);
@@ -89,7 +89,7 @@ export default function Page() {
 
   return (
     <div className="oe"><div className="oe-page">
-      <TopBar stores={stores} onPick={setId} active="report" storeId={id} />
+      <TopBar stores={stores} active="report" storeId={id} />
 
       <header className="oe-pagehead">
         <div className="oe-pagehead__text">
@@ -176,7 +176,7 @@ function Report({ d, flow, figs, tab, setTab, detailOpen, setDetailOpen }: Repor
                 <p className="oe-action__why body-sm">기준을 벗어난 지표가 없어요. 아래 상세 분석에서 흐름을 살펴보세요.</p>
               </>
             )}
-            <div className="oe-action__foot"><span className="meta oe-muted">AI 가 가게 데이터로 전략을 더 짜 드려요</span><div className="oe-action__actions"><a className="oe-btn oe-btn--primary label" href={`/agent/?store=${d.id}`}>AI 마케팅 상담 받기</a></div></div>
+            <div className="oe-action__foot"><span className="meta oe-muted">AI 가 가게 데이터로 전략을 더 짜 드려요</span><div className="oe-action__actions"><a className="oe-btn oe-btn--primary label" href="/agent/">AI 마케팅 상담 받기</a></div></div>
           </section>
         </div>
         <div className="oe-kpis">

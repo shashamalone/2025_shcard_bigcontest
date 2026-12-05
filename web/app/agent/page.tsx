@@ -5,10 +5,21 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import Chart from '../../components/Chart';
 import { Card, Empty, Key, Md, Note, SectionHead, TopBar, plain } from '../../components/ui';
 import { AGENT_API, classify, getImage, getJob, startRun, type Result, type RunInput, type StrategyCard, type TaskKey } from '../../lib/agent';
+import { MOCK } from '../../lib/agentMock';
 import type { Fig } from '../../lib/charts';
 import { getJSON, type StoreIndex } from '../../lib/data';
+import { goWelcome, myStore } from '../../lib/store';
 
 type Kind = 'auto' | TaskKey;
+// 보기: 결과 버전(저장해 둔 실제 결과 예시, 직접 실행도 여기서) / 목업 버전(가짜 값). 결과가 어디서 왔는지는 Source 로 꼬리표를 단다.
+type View = 'result' | 'mockup';
+type Source = 'sample' | 'mock' | 'live';
+const VIEWS: [View, string, string][] = [
+  ['result', '결과 버전', '실제 상담 결과를 실제로 출력한 예시를 보여드립니다. AI 상담 실제 결과물은 10분 정도 소요됩니다.'],
+  ['mockup', '목업 버전', '화면 구성을 보여 주는 가짜 값이에요. 실제 분석 결과가 아니에요.'],
+];
+const SOURCE: Record<Source, string> = { sample: '예시', mock: '목업', live: '방금 실행' };
+const TASK_KEYS: TaskKey[] = ['strategy', 'tactic', 'content'];
 const TYPES: Record<TaskKey, { name: string; en: string; desc: string; eta: string; etaSec: number; when: string; gives: string[]; tabs: [string, Panel][]; steps: [string, string][] }> = {
   strategy: { name: '종합 전략', en: 'STRATEGY', desc: '시장 분석부터 전략 3가지와 보고서까지', eta: '1분 ~ 1분 30초', etaSec: 90, when: '가게 방향을 처음부터 잡고 싶을 때',
     gives: ['데이터 근거가 붙은 전략 카드 3장과 추천 1개', '비슷한 가게들 속 우리 가게 위치', '실행 계획이 담긴 보고서'],
@@ -57,16 +68,37 @@ export default function AgentPage() {
   const [error, setError] = useState('');
   const [tab, setTab] = useState(0);
   const jobRef = useRef<string | null>(null);
+
+  // 보기 전환. shortcut: 예시 결과가 아직 없어 목업을 먼저 연다, public/agent-sample/ 에 JSON 을 넣으면 기본값을 'result' 로 바꾼다
+  const [view, setView] = useState<View>('mockup');
+  const [source, setSource] = useState<Source>('mock');
+  const [samples, setSamples] = useState<Partial<Record<TaskKey, Result>>>({});
+  useEffect(() => {
+    if (new URLSearchParams(location.search).get('view') === 'result') setView('result');
+    // 저장해 둔 실제 결과: public/agent-sample/{strategy,tactic,content}.json. 없는 종류는 버튼이 꺼진다
+    TASK_KEYS.forEach(k => fetch(`/agent-sample/${k}.json`).then(r => (r.ok ? r.json() : null)).then(j => j && setSamples(s => ({ ...s, [k]: j }))).catch(() => {}));
+  }, []);
+  function pickView(v: View) {
+    if (v === view) return;
+    setView(v); setError('');
+    if (state === 'result') setState('idle'); // 진행 중인 실제 상담은 그대로 둔다
+  }
+  function showSaved(src: 'sample' | 'mock') {
+    const r = src === 'mock' ? MOCK : samples[task];
+    if (!r) return;
+    setError(''); setSource(src); setRunTask(task); setRunQ(typed || TYPES[task].name); setResult(r); setTab(0); setState('result');
+  }
   const qRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
     getJSON<StoreIndex[]>('stores.json').then(list => {
       setStores(list);
-      const want = new URLSearchParams(location.search).get('store');
-      setId(list.some(s => s.id === want) ? want : list[0]?.id ?? null);
+      const mine = myStore(list); // 온보딩에서 고른 가게만 상담한다. 없으면 온보딩으로
+      if (mine) setId(mine); else goWelcome();
     }).catch(() => setError('가맹점 목록을 불러오지 못했어요. 새로고침해 주세요.'));
   }, []);
-  useEffect(() => { if (id) history.replaceState(null, '', `?store=${id}`); setRegion(''); }, [id]);
+  useEffect(() => { setRegion(''); }, [id]);
+  useEffect(() => { if (id) history.replaceState(null, '', `?view=${view}`); }, [id, view]);
 
   // 자유 입력일 때 의도를 짐작한다: 입력 중에는 글자 규칙으로 바로, 시작할 때 API 로 한 번 더 확인
   const guessLocal = (t: string): TaskKey => (/비|날씨|눈|폭염|축제|행사|이벤트/.test(t) ? 'tactic' : /인스타|콘텐츠|블로그|sns|SNS|해시태그|사진|포스팅/.test(t) ? 'content' : 'strategy');
@@ -84,7 +116,7 @@ export default function AgentPage() {
       try {
         const j = await getJob(jid);
         setElapsed(j.elapsed);
-        if (j.status === 'done' && j.result) { setResult(j.result); setTab(0); setState('result'); }
+        if (j.status === 'done' && j.result) { setSource('live'); setResult(j.result); setTab(0); setState('result'); }
         if (j.status === 'error') { setError(j.error ?? '분석 중 오류가 났어요.'); setState('idle'); }
       } catch (e) { setError((e as Error).message); setState('idle'); }
     }, 3000);
@@ -110,7 +142,7 @@ export default function AgentPage() {
 
   return (
     <div className="oe"><div className="oe-page">
-      <TopBar stores={stores} onPick={setId} active="agent" storeId={id} />
+      <TopBar stores={stores} active="agent" storeId={id} />
 
       <header className="oe-pagehead">
         <div className="oe-pagehead__text">
@@ -120,11 +152,17 @@ export default function AgentPage() {
             {store ? `${store.name} · ${store.industry} · ${store.area ? `${store.area} 상권` : '상권 정보 없음'} 데이터를 AI 마케팅 팀이 함께 보고 전략, 상황 대응, 콘텐츠를 만들어 드려요.` : '가게 데이터로 전략, 상황 대응, 콘텐츠를 만들어 드려요.'}
           </p>
         </div>
+        <div className="oe-pagehead__aside">
+          <div className="ag-view" role="group" aria-label="보기 버전">
+            {VIEWS.map(([v, name, tip]) => (
+              <span className="ag-view__item" key={v}>
+                <button type="button" className="label" aria-pressed={view === v} aria-describedby={`tip-${v}`} onClick={() => pickView(v)}>{name}</button>
+                <span className="ag-tip body-sm" role="tooltip" id={`tip-${v}`}><b aria-hidden="true">ⓘ</b> {tip}</span>
+              </span>
+            ))}
+          </div>
+        </div>
       </header>
-
-      {!AGENT_API && (
-        <section className="oe-card"><Empty eyebrow="COMING SOON" title="AI 상담 서버를 준비하고 있어요" body="서버가 열리면 이 화면에서 바로 상담을 시작할 수 있어요. 지금은 가게 성적표를 먼저 봐 주세요." /></section>
-      )}
 
       <div className="oe-row ag-row">
         <section className="oe-card ag-ask" aria-label="상담 요청">
@@ -159,23 +197,32 @@ export default function AgentPage() {
                 </div>
               </fieldset>
             )}
-            <button className="oe-btn oe-btn--primary label ag-start" type="button" onClick={begin} disabled={!AGENT_API || !id || state === 'running'}>
-              {state === 'running' ? '상담하고 있어요' : '상담 시작'}
-            </button>
-            <p className="meta ag-eta" role="status">{error ? <span className="ag-err">{error}</span> : kind === 'auto' && !typed ? '' : `${TYPES[task].eta} 걸려요`}</p>
+            {view === 'mockup' ? (
+              <button className="oe-btn oe-btn--primary label ag-start" type="button" onClick={() => showSaved('mock')} disabled={state === 'running'}>목업 결과 보기</button>
+            ) : (
+              <>
+                <button className="oe-btn oe-btn--primary label ag-start" type="button" onClick={() => showSaved('sample')} disabled={!samples[task] || state === 'running'}>
+                  {samples[task] ? '예시 결과 보기' : '예시 결과를 준비하고 있어요'}
+                </button>
+                <button className="oe-btn oe-btn--outline label ag-start" type="button" onClick={begin} disabled={!AGENT_API || !id || state === 'running'}>
+                  {state === 'running' ? '상담하고 있어요' : AGENT_API ? '직접 상담 시작' : '직접 상담 시작 (서버 준비 중)'}
+                </button>
+              </>
+            )}
+            <p className="meta ag-eta" role="status">{error ? <span className="ag-err">{error}</span> : view === 'mockup' ? '가짜 값으로 바로 보여 드려요' : `${TYPES[task].name} 기준 · 직접 상담은 시간이 걸려요`}</p>
           </div>
         </section>
 
         <div>
           {state === 'idle' && <Intro onPick={k => { setKind(k); qRef.current?.focus(); }} />}
           {state === 'running' && <Running task={runTask} elapsed={elapsed} />}
-          {state === 'result' && result && <ResultView task={runTask} q={runQ} r={result} tab={tab} setTab={setTab} />}
+          {state === 'result' && result && <ResultView task={runTask} q={runQ} r={result} tab={tab} setTab={setTab} source={source} />}
         </div>
       </div>
 
       <footer className="jc-foot meta">
         <p>AI 가 만든 제안이라 사실과 다를 수 있어요. 실행하기 전에 가게 상황과 맞는지 확인해 주세요.</p>
-        <p>한동안 쓰지 않았다면 첫 상담은 서버가 깨어나느라 1분쯤 더 걸릴 수 있어요.</p>
+        {view === 'result' && <p>한동안 쓰지 않았다면 첫 직접 상담은 서버가 깨어나느라 1분쯤 더 걸릴 수 있어요.</p>}
       </footer>
     </div></div>
   );
@@ -236,13 +283,13 @@ function Running({ task, elapsed }: { task: TaskKey; elapsed: number }) {
   );
 }
 
-function ResultView({ task, q, r, tab, setTab }: { task: TaskKey; q: string; r: Result; tab: number; setTab: (n: number) => void }) {
+function ResultView({ task, q, r, tab, setTab, source }: { task: TaskKey; q: string; r: Result; tab: number; setTab: (n: number) => void; source: Source }) {
   const tabs = TYPES[task].tabs;
   const panel = tabs[tab][1];
   const go = (p: Panel) => { const n = tabs.findIndex(t => t[1] === p); if (n >= 0) setTab(n); };
   return (
     <div className="oe-group">
-      <SectionHead eyebrow="RESULT" title={`${TYPES[task].name} 결과`} note={`요청: ${q}`} />
+      <SectionHead eyebrow={`RESULT · ${SOURCE[source]}`} title={`${TYPES[task].name} 결과`} note={`요청: ${q}`} />
       <nav className="oe-tabs ag-restabs" role="tablist" aria-label="결과">
         {tabs.map(([name], i) => <button key={name} type="button" className="oe-tab tab" role="tab" aria-selected={i === tab} onClick={() => setTab(i)}>{name}</button>)}
       </nav>
