@@ -35,3 +35,6 @@ node_modules/
 test/
 # data_analysis 산출물 (원천 카드 데이터 파생물)
 data_analysis/outputs/
+
+# Claude Code 설정과 워크트리
+.claude/
