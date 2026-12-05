@@ -32,7 +32,7 @@
 본 시스템은 3가지 작업 유형을 지원하며, **Top-Level Supervisor** 에이전트가 사용자의 요청을 분석하여 최적의 워크플로우로 작업을 라우팅합니다.
 
 ### 1. 전체 워크플로우 (High-Level Workflow)
-<img width="1280" height="720" alt="Agent_최종" src="https://github.com/user-attachments/assets/f4445f06-5e3e-4937-9b94-5fcacd391b6c" />
+<img width="1280" width="100%" alt="Agent_최종" src="./doc/images/Total_Structure.png" />
 
 
 ### 2. 에이전트 및 역할 (Agents & Roles)
@@ -286,9 +286,56 @@ print(result_2)
 
 1.  **Streamlit 실행**
     ```bash
-    streamlit run '장사친구 서비스 소개.py'
+    python -m streamlit run "agent/장사친구 서비스 소개.py"
     ```
 2.  브라우저에서 `http://localhost:8501`로 접속합니다.
+
+### 4\. 웹 대시보드 (Next.js, `web/`)
+
+사장님 대시보드를 서버 없는 정적 웹앱으로 옮긴 화면입니다. 차트 수치는 미리 계산한 JSON(`web/public/dashboard/`)을 읽습니다.
+
+- 공개 주소: https://jangsa-chingu.vercel.app (가맹점 지정: `?store=<가맹점구분번호>`)
+- "AI 마케팅 상담"(`/agent/`)은 아래 5절의 상담 API 를 부릅니다. 빌드할 때 `NEXT_PUBLIC_AGENT_API` 가 비어 있으면 "준비 중"으로 표시합니다.
+- 디자인은 `doc/design/`(Owner's Edit) 을 따릅니다. `web/public/design/` 은 그 폴더의 `tokens.css`, `components/bundle.css`, 글꼴을 그대로 복사한 것이라 직접 고치지 않고, 원본이 바뀌면 다시 복사합니다. 화면 전용 스타일은 `web/app/globals.css`, 차트 색은 `web/lib/charts.ts` 에 있습니다.
+
+```bash
+# 1. 수치 다시 계산 (데이터나 agent/pages/1_📊사장님 대시보드.py 의 계산식이 바뀌었을 때, 약 4분)
+python scripts/build_dashboard_json.py
+
+# 2. 로컬 실행 / 정적 빌드(web/out)
+cd web && npm install && npm run dev
+npm run build
+
+# 3. 배포 (파일이 4천 개가 넘어 무료 플랜에서는 묶음 업로드가 필요)
+npx vercel deploy --prod --archive=tgz
+```
+
+### 5\. AI 마케팅 상담 API (FastAPI, `api/`)
+
+`agent/` 의 에이전트를 그대로 불러 웹 화면에 잡(job) 방식으로 내줍니다. 한 번 상담에 1분~2분 30초가 걸려서 화면은 잡을 시작한 뒤 3초마다 상태를 조회합니다.
+
+| 경로 | 하는 일 |
+|---|---|
+| `GET /healthz` | 살아 있는지 확인 |
+| `GET /stores` | 상담 가능한 가맹점 목록 |
+| `POST /intent` | 자유 입력을 상담 종류(strategy, tactic, content)로 분류 |
+| `POST /marketing/run` | 상담 시작, `{job_id}` 반환 |
+| `GET /marketing/jobs/{id}` | 진행 상태와 결과 |
+| `GET /images?keyword=` | 무드보드 사진(Pexels) |
+
+```bash
+# 저장소 루트에서. 에이전트 패키지(agent/requirements.txt)와 agent/.env 의 키가 필요합니다
+pip install -r agent/requirements.txt -r api/requirements.txt
+uvicorn api.main:app --port 8000
+
+# 화면을 이 API 에 붙여 빌드
+cd web && NEXT_PUBLIC_AGENT_API=http://localhost:8000 npm run build
+
+# 가짜 에이전트로 API 시험 (키 없이 실행)
+python -m api.test_api
+```
+
+환경변수: `GOOGLE_API_KEY`, `TAVILY_API_KEY`, `PEXELS_API_KEY`(agent/.env), `ALLOWED_ORIGINS`(화면 주소, 쉼표 구분, 기본 `http://localhost:3000`), `MAX_JOBS`(동시 상담 수, 기본 2), `DATA_BASE_URL`(데이터 내려받기 주소). 잡은 메모리에만 두어 서버를 다시 켜면 사라집니다.
 
 
 
@@ -297,7 +344,7 @@ print(result_2)
 ## 📂 파일 구조 (File Structure)
 
 ```
-/project/agent_all
+/project/agent
 │
 ├── 장사친구 서비스 소개.py              # Streamlit UI (통합)
 ├── pages/

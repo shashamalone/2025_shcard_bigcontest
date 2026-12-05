@@ -1,0 +1,136 @@
+{
+  "manifestVersion": 3,
+  "name": "Owner's Edit",
+  "namespace": "OwnersEdit",
+  "files": [
+    "components/ActionCard/README.md",
+    "components/Button/README.md",
+    "components/Card/README.md",
+    "components/ChannelBars/README.md",
+    "components/ComparePair/README.md",
+    "components/DashboardHome/README.md",
+    "components/DayStrip/README.md",
+    "components/EmptyState/README.md",
+    "components/InsightHeadline/README.md",
+    "components/InsightNote/README.md",
+    "components/KpiStat/README.md",
+    "components/PageHeader/README.md",
+    "components/PeriodChip/README.md",
+    "components/RankMeter/README.md",
+    "components/RankedList/README.md",
+    "components/SectionHeader/README.md",
+    "components/SectionTabs/README.md",
+    "components/StoreBar/README.md",
+    "components/TrendChart/README.md",
+    "components/VerdictTag/README.md",
+    "components/bundle.css",
+    "fonts/PretendardVariable.woff2",
+    "licenses/Pretendard-OFL.txt",
+    "tokens.css"
+  ],
+  "libraries": [],
+  "components": [
+    {
+      "name": "ActionCard",
+      "group": "Insight",
+      "summary": "상단 오른쪽(2/5)의 추천 액션 카드다 — 흰 바탕에 2px Primary Blue(key) 테두리, 할 일 한 문장, 근거, 근거 숫자와 CTA를 한 줄에."
+    },
+    {
+      "name": "Button",
+      "group": "Controls",
+      "summary": "주 CTA(#3182f6), 보조 CTA(#333d4b), 테두리 버튼, 회색 '더보기', 원형 이동 버튼으로 된 높이 32–36px의 버튼 세트다."
+    },
+    {
+      "name": "Card",
+      "group": "Layout",
+      "summary": "연회색 페이지 위에 관련된 정보를 한데 담는 흰 상자다 — 반경 16px, 안쪽 여백 20px, 그림자·테두리 없음."
+    },
+    {
+      "name": "ChannelBars",
+      "group": "Charts",
+      "summary": "유입 채널별 비중과 변화를 회색 막대 목록으로 보여 주고, 눈여겨볼 하나만 빨간 막대로 짚는다."
+    },
+    {
+      "name": "ComparePair",
+      "group": "Insight",
+      "summary": "오늘 매출을 내 가게와 동네 평균으로 나란히 놓고, 차이는 아래 InsightNote로 말하는 비교 블록이다."
+    },
+    {
+      "name": "DashboardHome",
+      "group": "Pages",
+      "summary": "주간 매장 리포트 화면의 대표 조합이다 — 1440×900에서 요약·추천 액션·KPI 4개와 상세 분석 그래프가 첫 화면에, 1920×1080에서는 매출 분석 줄 전체까지 들어온다.",
+      "page": true
+    },
+    {
+      "name": "DayStrip",
+      "group": "Charts",
+      "summary": "요일별 내 가게 막대(블루)와 동네 평균 점선 눈금을 겹쳐, 평균과 가장 다른 요일 하나를 빨간 막대로 짚는 차트다."
+    },
+    {
+      "name": "EmptyState",
+      "group": "Status",
+      "summary": "데이터가 모자라거나 불러오는 중일 때, 원래 그 데이터가 들어갈 카드 안에서 이유와 남은 양과 할 수 있는 일을 보여 준다."
+    },
+    {
+      "name": "InsightHeadline",
+      "group": "Insight",
+      "summary": "상단 왼쪽(3/5) 성과 요약 카드다 — 순위와 핵심 인사이트를 26px로, 핵심 숫자만 파랑으로 강조한다."
+    },
+    {
+      "name": "InsightNote",
+      "group": "Insight",
+      "summary": "카드 안에서 그 카드의 결론을 한두 문장으로 말하는 연회색 인사이트 영역이다."
+    },
+    {
+      "name": "KpiStat",
+      "group": "Insight",
+      "summary": "매출, 주문, 객단가, 다시 온 손님을 같은 구조의 독립 카드 4개로 한 줄에 놓는 핵심 지표다."
+    },
+    {
+      "name": "PageHeader",
+      "group": "Layout",
+      "summary": "영문 보조 레이블, 한글 페이지 제목(H1), 한 줄 설명을 왼쪽에, 분석 기간을 오른쪽에 두는 페이지 머리다."
+    },
+    {
+      "name": "PeriodChip",
+      "group": "Controls",
+      "summary": "기간 단위(오늘 · 이번 주 · 이번 달), 비교 조건(지역 · 업종 · 평수), 그래프 기간(6주 · 3개월 · 1년)을 고르는 28px 칩이다."
+    },
+    {
+      "name": "RankMeter",
+      "group": "Insight",
+      "summary": "\"N곳 중 M등\"을 눈금자로 보여 주는 순위 표시다 — 내 위치는 파란 막대, 지난 위치는 점선, 상위 10% 구간은 옅은 띠."
+    },
+    {
+      "name": "RankedList",
+      "group": "Lists",
+      "summary": "잘 팔린 메뉴를 순위, 분류, 이름, 증감, 값 순서로 압축해 보여 주는 목록이다."
+    },
+    {
+      "name": "SectionHeader",
+      "group": "Layout",
+      "summary": "카드 묶음 위에 영문 레이블과 20px 섹션 제목을 한 줄로 얹고, 데이터 기준을 오른쪽에 두는 섹션 머리다."
+    },
+    {
+      "name": "SectionTabs",
+      "group": "Controls",
+      "summary": "상단 바 안에서 화면을 오가는 15px 글자 탭과 3px 막대다."
+    },
+    {
+      "name": "StoreBar",
+      "group": "Layout",
+      "summary": "가게 선택, 화면 탭, 데이터 시각을 한 줄(56px)에 담는 상단 바다."
+    },
+    {
+      "name": "TrendChart",
+      "group": "Charts",
+      "summary": "시계열 그래프와 그 해석을 한 카드에 담는 추이 차트다 — 내 가게 블루 실선, 비교 집단 그레이 점선, 이번 기간에 빨간 점."
+    },
+    {
+      "name": "VerdictTag",
+      "group": "Status",
+      "summary": "판단을 한두 단어로 붙이는 옅은 바탕 태그(24px)와, NEW·실시간 같은 작은 플래그다."
+    }
+  ],
+  "assetGroups": []
+}

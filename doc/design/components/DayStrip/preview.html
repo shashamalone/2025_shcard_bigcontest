@@ -1,0 +1,22 @@
+<!-- @dsCard group="Charts" height=340 subtitle="요일별 막대 + 동네 평균 눈금" -->
+<!doctype html>
+<html lang="ko">
+<head><meta charset="utf-8"><title>DayStrip</title></head>
+<body>
+<div class="oe" style="padding: var(--space-24) var(--space-32)">
+  <section class="oe-card">
+    <header class="oe-card__head">
+      <div class="oe-card__heading"><h3 class="oe-card__title card-title">요일별 주문</h3><p class="oe-card__sub meta">이번 주</p></div>
+      <div class="oe-card__aside"><p class="oe-legend meta"><span><span class="oe-dot"></span>내 가게</span><span><i class="oe-legend__dash"></i>동네 평균</span><span><span class="oe-dot oe-dot--point"></span>차이가 가장 큰 요일</span></p></div>
+    </header>
+    <div class="oe-card__body">
+      <figure class="oe-days" aria-label="요일별 주문 수. 화요일 146건, 동네 평균 238건으로 가장 큰 차이">
+        <div class="oe-days__cols" aria-hidden="true"><div class="oe-day" style="--v: 0.433; --avg: 0.500"><span class="oe-day__bar"></span><span class="oe-day__avg"></span></div><div class="oe-day is-focus" style="--v: 0.348; --avg: 0.567"><span class="oe-day__bar"></span><span class="oe-day__avg"></span></div><div class="oe-day" style="--v: 0.510; --avg: 0.536"><span class="oe-day__bar"></span><span class="oe-day__avg"></span></div><div class="oe-day" style="--v: 0.562; --avg: 0.548"><span class="oe-day__bar"></span><span class="oe-day__avg"></span></div><div class="oe-day" style="--v: 0.686; --avg: 0.657"><span class="oe-day__bar"></span><span class="oe-day__avg"></span></div><div class="oe-day" style="--v: 0.981; --avg: 0.833"><span class="oe-day__bar"></span><span class="oe-day__avg"></span></div><div class="oe-day" style="--v: 0.795; --avg: 0.757"><span class="oe-day__bar"></span><span class="oe-day__avg"></span></div></div>
+        <div class="oe-days__labels"><span class="oe-days__label"><span class="body-sm">월</span><span class="meta">182건</span></span><span class="oe-days__label is-focus"><span class="body-sm">화</span><span class="meta">146건</span></span><span class="oe-days__label"><span class="body-sm">수</span><span class="meta">214건</span></span><span class="oe-days__label"><span class="body-sm">목</span><span class="meta">236건</span></span><span class="oe-days__label"><span class="body-sm">금</span><span class="meta">288건</span></span><span class="oe-days__label"><span class="body-sm">토</span><span class="meta">412건</span></span><span class="oe-days__label"><span class="body-sm">일</span><span class="meta">334건</span></span></div>
+      </figure>
+      <p class="oe-note oe-note--attention body"><span><strong class="oe-em">화요일</strong>만 동네 평균보다 92건 적어요.</span></p>
+    </div>
+  </section>
+</div>
+</body>
+</html>

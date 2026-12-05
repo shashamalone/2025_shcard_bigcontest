@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>마케팅 대시보드 — 구조 목업 (더미 데이터)</title>
+<!-- 외부 의존성은 이것 하나: Plotly.js 버전 고정 -->
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>
+<style>
+  :root { --blue:#1f77b4; --store:#66B0FF; --muted:#666; --line:#e5e7eb; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: "Pretendard","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif; color:#222; background:#fff; }
+  main { max-width: 1440px; margin: 0 auto; padding: 16px; }
+  .mock-banner { background:#fff8e1; border:1px solid #ffe082; border-radius:8px; padding:8px 12px; font-size:13px; margin-bottom:12px; }
+  h1 { text-align:center; color:var(--blue); margin:8px 0 4px; font-size:2rem; }
+  .subtitle { text-align:center; color:var(--muted); font-size:18px; margin:0 0 12px; }
+  hr { border:0; border-top:1px solid var(--line); margin:20px 0; }
+  h2 { font-size:1.6rem; margin:8px 0 12px; }
+  h3 { font-size:1.35rem; margin:8px 0 12px; }
+  h4 { font-size:1.1rem; margin:4px 0 10px; }
+
+  /* 레이아웃: Streamlit st.columns 비율을 grid 로. 900px 이하는 1열 */
+  .grid { display:grid; gap:16px; }
+  .g-filter { grid-template-columns: 1fr 2fr 1fr; }
+  .g4 { grid-template-columns: repeat(4, minmax(0,1fr)); }
+  .g3 { grid-template-columns: repeat(3, minmax(0,1fr)); }
+  .g-biz { grid-template-columns: 1.5fr 2fr 1.5fr; }
+  .g-12 { grid-template-columns: 1fr 2fr; }
+  .g2, .g-half { grid-template-columns: 1fr 1fr; }
+  @media (max-width: 900px) {
+    .g-filter, .g3, .g-biz, .g-12, .g-half { grid-template-columns: 1fr; }
+    .g4 { grid-template-columns: 1fr 1fr; }
+    .g-filter > .spacer { display:none; }
+  }
+  @media (max-width: 420px) { .g4 { grid-template-columns: 1fr; } h1 { font-size:1.6rem; } }
+
+  /* 필터 */
+  label { display:block; font-size:14px; margin-bottom:4px; }
+  select { width:100%; padding:8px; border:1px solid #ccc; border-radius:6px; font-size:15px; background:#fff; }
+  .info-box { background:#e8f1fb; color:#0b4a8b; border-radius:6px; padding:10px 12px; font-size:14px; margin-top:10px; }
+
+  /* 정보 카드 4장 (원본 1447-1489) */
+  .info-card { padding:15px; border-radius:10px; border-left:5px solid; }
+  .info-card h4 { margin:0 0 6px; font-size:15px; }
+  .info-card p { margin:0; font-size:16px; word-break:keep-all; }
+
+  /* KPI 카드 (원본 1498-1527) */
+  .kpi-card { padding:1.5rem; border-radius:15px; box-shadow:0 8px 16px rgba(0,0,0,.1); text-align:center; color:#fff; transition:transform .2s, box-shadow .2s; }
+  .kpi-card:hover { transform:translateY(-5px); box-shadow:0 12px 24px rgba(0,0,0,.15); }
+  .kpi-icon { font-size:2.5rem; }
+  .kpi-label { color:rgba(255,255,255,.9); font-size:.9rem; font-weight:500; }
+  .kpi-value { font-size:1.8rem; font-weight:700; }
+
+  /* 카드와 원본 함수명 라벨 */
+  .card { position:relative; border:1px solid var(--line); border-radius:12px; padding:36px 12px 12px; min-width:0; }
+  .fn { position:absolute; top:8px; right:8px; font:11px/1.4 ui-monospace,Consolas,monospace; background:#f1f3f5; color:#495057; padding:2px 6px; border-radius:4px; max-width:calc(100% - 16px); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .badge { display:inline-block; font-size:12px; border-radius:4px; padding:2px 6px; margin:0 4px 6px 0; }
+  .badge.warn { background:#fff3cd; color:#7a5b00; border:1px solid #ffe08a; }
+  .badge.unused { background:#eceff1; color:#455a64; border:1px solid #cfd8dc; }
+  .chart { width:100%; min-height:260px; }
+
+  /* 종합 평가 박스 (원본 207) */
+  .summary { background:#f8f9fa; border-radius:12px; border-left:5px solid #66B0FF; padding:14px 16px; margin-bottom:16px; display:flex; flex-wrap:wrap; gap:8px 24px; align-items:center; }
+  .grade { font-weight:700; color:#66B0FF; background:#E3F2FD; border-radius:6px; padding:2px 10px; }
+  .up { color:#2ca02c; font-weight:600; }
+  .comment { color:#555; flex-basis:100%; border-top:1px solid #ddd; padding-top:8px; font-size:14px; }
+
+  details { margin-top:8px; border-top:1px dashed var(--line); padding-top:6px; font-size:14px; }
+  summary { cursor:pointer; font-weight:600; }
+
+  /* 탭 */
+  .tabs { display:flex; gap:4px; flex-wrap:wrap; border-bottom:1px solid var(--line); margin-bottom:8px; }
+  .tabs button { border:0; background:none; padding:8px 10px; font-size:14px; cursor:pointer; border-bottom:2px solid transparent; }
+  .tabs button[aria-selected="true"] { border-color:#ff4b4b; color:#ff4b4b; font-weight:600; }
+  .tabpanel[hidden] { display:none; }
+
+  /* 주요 인사이트 */
+  .alert { border-radius:8px; padding:12px 14px; font-size:14px; line-height:1.6; }
+  .alert.success { background:#e8f5e9; color:#1b5e20; }
+  .alert.warning { background:#fff8e1; color:#7a5b00; }
+  .alert.info { background:#e8f1fb; color:#0b4a8b; }
+  .alert ul { margin:0; padding-left:18px; }
+  footer { color:#888; font-size:12px; margin:24px 0 8px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="mock-banner" role="note">구조 합의용 목업입니다. <b>모든 수치는 더미</b>이고 실제 대회 데이터는 쓰지 않았습니다. 카드 오른쪽 위 라벨은 <code>agent/pages/1_📊사장님 대시보드.py</code> 의 원본 함수명입니다.</div>
+
+  <!-- 1. 헤더 (main 1335-1340) -->
+  <h1>📊 마케팅 대시보드</h1>
+  <p class="subtitle">가맹점 데이터 기반 종합 분석 시스템</p>
+  <hr>
+
+  <!-- 2. 필터: columns([1,2,1]) 가운데 칸 (1343-1419) -->
+  <section class="grid g-filter" aria-label="필터">
+    <div class="spacer"></div>
+    <div>
+      <label for="store">🏪 가맹점</label>
+      <select id="store">
+        <option>샘플 식당 A (한식) - 샘플상권1</option>
+        <option>샘플 카페 B (카페) - 샘플상권2</option>
+        <option>샘플 주점 C (호프/맥주) - 샘플상권3</option>
+      </select>
+      <div class="grid g2" style="margin-top:10px">
+        <div><label for="from">📅 시작 월</label><select id="from"><option>2023-01</option><option>2023-07</option><option>2024-01</option></select></div>
+        <div><label for="to">📅 종료 월</label><select id="to"><option>2024-12</option><option>2024-06</option></select></div>
+      </div>
+      <div class="info-box">📊 분석 기간: 2023-01 ~ 2024-12 (24건)</div>
+    </div>
+    <div class="spacer"></div>
+  </section>
+
+  <!-- 2b. 정보 카드 4장 (1443-1493) — 브리프 구성에 없던 영역 -->
+  <section class="grid g4" style="margin-top:20px" aria-label="가맹점 정보">
+    <div class="info-card" style="background:#f0f8ff;border-color:#1f77b4"><h4 style="color:#1f77b4">📍 가맹점명</h4><p>샘플 식당 A</p></div>
+    <div class="info-card" style="background:#f0fff0;border-color:#2ca02c"><h4 style="color:#2ca02c">🏢 업종</h4><p>한식</p></div>
+    <div class="info-card" style="background:#fff5ee;border-color:#ff7f0e"><h4 style="color:#ff7f0e">📍 상권</h4><p>샘플상권1</p></div>
+    <div class="info-card" style="background:#fff0f5;border-color:#d62728"><h4 style="color:#d62728">📅 개설일</h4><p>2019년 03월 15일</p></div>
+  </section>
+
+  <!-- 3. KPI 4개 (1530-1548): 최근 월 구간 값, delta 없음 -->
+  <h4 style="margin-top:24px">📈 핵심 성과 지표 (KPI)</h4>
+  <section class="grid g4" aria-label="KPI">
+    <div class="kpi-card" style="background:linear-gradient(135deg,#667eea,#764ba2)"><div class="kpi-icon">💰</div><div class="kpi-label">매출금액 구간</div><div class="kpi-value">3_25-50%</div></div>
+    <div class="kpi-card" style="background:linear-gradient(135deg,#f093fb,#f5576c)"><div class="kpi-icon">🛒</div><div class="kpi-label">매출건수 구간</div><div class="kpi-value">2_10-25%</div></div>
+    <div class="kpi-card" style="background:linear-gradient(135deg,#4facfe,#00f2fe)"><div class="kpi-icon">👥</div><div class="kpi-label">유니크 고객 수</div><div class="kpi-value">3_25-50%</div></div>
+    <div class="kpi-card" style="background:linear-gradient(135deg,#43e97b,#38f9d7)"><div class="kpi-icon">💵</div><div class="kpi-label">객단가 구간</div><div class="kpi-value">4_50-75%</div></div>
+  </section>
+
+  <!-- 4. 종합 비즈니스 분석 (1553-1608) -->
+  <hr>
+  <h3>📊 종합 비즈니스 분석</h3>
+  <div class="summary" style="position:relative;padding-top:30px">
+    <span class="fn">create_business_strength_radar → radar_summary</span>
+    <span>종합 등급 <span class="grade">양호</span></span>
+    <span>종합 점수 <b>62.4</b></span>
+    <span>전체 평균 <b>55.1</b></span>
+    <span>평균 대비 <span class="up">+7.3</span></span>
+    <span class="comment">고객 충성도와 디지털 활용이 강점이며, 사업 안정성 보완이 필요합니다. (더미 문구)</span>
+  </div>
+
+  <section class="grid g-biz">
+    <div class="card">
+      <span class="fn">create_business_strength_radar</span>
+      <h4>💼 비즈니스 강점 분석</h4>
+      <span class="badge warn" title="원본 111·114·116줄">확인 필요: '전체 평균' 중 3축(시장 경쟁력·수익성·사업 안정성)은 50 고정값</span>
+      <div id="c-strength" class="chart"></div>
+      <details><summary>📖 지표 산출 기준 보기</summary>
+        <p><b>시장 경쟁력</b> — 업종·상권 내 매출 순위 비율과 업종 매출 비중</p>
+        <p><b>고객 충성도</b> — 재방문 고객 비중</p>
+        <p><b>성장 잠재력</b> — 신규 고객 비중과 유동·직장 고객 비율</p>
+        <p><b>수익성</b> — 객단가·매출금액·취소율 구간</p>
+        <p><b>디지털 활용</b> — 배달매출금액 비율</p>
+        <p><b>사업 안정성</b> — 운영개월수 구간, 업종·상권 해지 가맹점 비중</p>
+      </details>
+    </div>
+
+    <div class="card">
+      <span class="fn">create_sales_trend_comparison</span>
+      <h4>📊 상세 지표 분석</h4>
+      <div class="tabs" role="tablist">
+        <button role="tab" aria-selected="true" data-tab="t1">🏆 경쟁력 지표</button>
+        <button role="tab" aria-selected="false" data-tab="t2">📊 운영 지표</button>
+        <button role="tab" aria-selected="false" data-tab="t3">👥 고객 구성</button>
+      </div>
+      <div class="tabpanel" id="t1"><div id="c-tab1" class="chart"></div></div>
+      <div class="tabpanel" id="t2" hidden>
+        <span class="badge warn" title="원본 344줄 조건 vs 606줄 해석">확인 필요: 구간 값 반전(7−x)이 적용되지 않아 바깥쪽이 '부진'. 해석 문구는 '바깥=우수'</span>
+        <div id="c-tab2" class="chart"></div>
+      </div>
+      <div class="tabpanel" id="t3" hidden><div id="c-tab3" class="chart"></div></div>
+      <p style="font-size:12px;color:#888;margin:4px 0 0">비교 기준: 업종 평균(없으면 상권 → 전체 평균). 컬럼이 없는 탭은 숨김.</p>
+      <details><summary>📖 상세 해석 보기</summary>
+        <p>경쟁력 지표는 업종 평균보다 바깥쪽일수록 우수합니다. (더미 해석)</p>
+      </details>
+    </div>
+
+    <div class="card">
+      <span class="fn">create_competitive_position</span>
+      <h4>🏆 경쟁 포지션</h4>
+      <div id="c-compete" class="chart"></div>
+      <details><summary>📖 해석 보기</summary>
+        <p>순위 비율은 0에 가까울수록 상위입니다. 업종 내 상위 28%, 상권 내 상위 41%. (더미)</p>
+      </details>
+    </div>
+  </section>
+
+  <!-- 5. 고객 분석 (1613-1637) -->
+  <hr>
+  <h4>👥 고객 분석</h4>
+  <section class="grid g3">
+    <div class="card"><span class="fn">create_customer_segment_pie</span><h4>고객 연령대 분포</h4><div id="c-age" class="chart"></div></div>
+    <div class="card"><span class="fn">create_gender_comparison</span><h4>성별 고객 비율</h4><div id="c-gender" class="chart"></div></div>
+    <div class="card"><span class="fn">create_customer_type_pie</span><h4>고객 유형별 구성</h4><div id="c-type" class="chart"></div>
+      <details><summary>💡 인사이트 보기</summary><p>직장 고객 비중이 가장 높습니다. 점심 시간대 메뉴 구성을 검토하세요. (더미)</p></details>
+    </div>
+  </section>
+
+  <!-- 6. 재방문 & 유동인구: columns([1,2]) (1642-1674) -->
+  <hr>
+  <h4>🔄 재방문 분석 &amp; 유동인구</h4>
+  <section class="grid g-12">
+    <div class="card"><span class="fn">create_retention_chart</span><h4>재방문 / 신규 고객 비중 추이</h4><div id="c-retention" class="chart"></div></div>
+    <div class="card" style="padding-top:36px">
+      <span class="fn">create_flow_analysis_dashboard</span>
+      <span class="badge warn" title="원본 38줄 get_store_district_code">확인 필요: 상권이 아니라 가맹점주소 속 행정동명으로 매칭, 실패하면 첫 행정동으로 조용히 대체</span>
+      <div class="grid g3">
+        <div class="card"><span class="fn">create_flow_by_time_enhanced</span><h4>시간대별 평균 유동인구</h4><div id="c-flow1" class="chart"></div></div>
+        <div class="card"><span class="fn">create_flow_age_distribution</span><h4>시간대별 연령대 분포</h4><div id="c-flow2" class="chart"></div></div>
+        <div class="card"><span class="fn">create_flow_gender_ratio</span><h4>시간대별 성별</h4><div id="c-flow3" class="chart"></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 7. 주요 인사이트 (1687-1751) — 원본은 h2 -->
+  <hr>
+  <h2>💡 주요 인사이트</h2>
+  <section class="grid g3">
+    <div><h4>✅ 강점</h4><div class="alert success"><ul><li>재방문 고객 비중 64% (기준 60% 초과)</li><li>업종 내 매출 순위 상위 28%</li></ul></div></div>
+    <div><h4>⚠️ 주의사항</h4><div class="alert warning"><ul><li>신규 고객 비중 22% (기준 25% 미만)</li></ul></div></div>
+    <div><h4>🎯 제안사항</h4><div class="alert info"><ul><li>유동인구 피크(18시) 대상 저녁 프로모션<br><small>근거: <span class="fn" style="position:static;display:inline">analyze_flow_insights</span></small></li><li>신규 고객 유입을 위한 첫 방문 혜택</li></ul></div></div>
+  </section>
+  <p style="font-size:12px;color:#888">원본은 조건(재방문·신규·업종순위·배달·유동인구)에 맞는 항목만 표시하므로 칸이 비어 보일 수 있음.</p>
+
+  <!-- 미사용 함수: 팀 판단용 -->
+  <hr>
+  <section class="grid g-half">
+    <div class="card"><span class="fn">create_delivery_ratio_chart</span>
+      <span class="badge unused">미사용: 정의만 있고 현재 화면에서 호출하지 않음 (원본 1113줄)</span>
+      <h4>배달매출 비율 추이</h4><div id="c-delivery" class="chart"></div>
+    </div>
+  </section>
+
+  <footer>목업 v0.1 · 더미 데이터 · 필터와 선택 상자는 동작하지 않음(구조 확인용) · Plotly.js 2.35.2</footer>
+</main>
+
+<script>
+(function () {
+  const cfg = { responsive: true, displayModeBar: false };
+  const base = (h) => ({ height: h, margin: { l: 40, r: 20, t: 20, b: 40 }, font: { family: 'Malgun Gothic, sans-serif', size: 12 }, legend: { orientation: 'h', y: -0.35 }, paper_bgcolor: 'rgba(0,0,0,0)' });
+  const polar = (h) => Object.assign(base(h), { margin: { l: 50, r: 50, t: 30, b: 40 }, polar: { radialaxis: { range: [0, 100], dtick: 20 } } });
+  const radar = (axes, avg, me, avgName) => [
+    { type: 'scatterpolar', r: [...avg, avg[0]], theta: [...axes, axes[0]], name: avgName, fill: 'toself', line: { color: 'lightgray' }, fillcolor: 'rgba(200,200,200,.25)' },
+    { type: 'scatterpolar', r: [...me, me[0]], theta: [...axes, axes[0]], name: '현재 매장', fill: 'toself', line: { color: '#66B0FF' }, fillcolor: 'rgba(102,176,255,.3)' }
+  ];
+  const months = Array.from({ length: 24 }, (_, i) => `${2023 + Math.floor(i / 12)}-${String(i % 12 + 1).padStart(2, '0')}`);
+  const hours = Array.from({ length: 24 }, (_, i) => `${i}시`);
+  const wave = (a, b, p) => hours.map((_, h) => Math.round(a + b * Math.max(0, Math.sin((h - 6) / 24 * Math.PI * 2)) + (h === p ? b * 0.3 : 0)));
+
+  // 4. 강점 레이더 6축 (전체 평균 3축은 원본처럼 50)
+  Plotly.newPlot('c-strength', radar(['시장 경쟁력', '고객 충성도', '성장 잠재력', '수익성', '디지털 활용', '사업 안정성'], [50, 48, 41, 50, 30, 50], [66, 72, 55, 58, 61, 47], '전체 평균'), polar(380), cfg);
+  Plotly.newPlot('c-tab1', radar(['배달매출', '업종매출', '업종건수', '업종순위', '상권순위'], [30, 50, 50, 50, 50], [45, 62, 58, 72, 59], '업종 평균'), polar(360), cfg);
+  Plotly.newPlot('c-tab2', radar(['매출규모', '거래건수', '고객수', '객단가', '취소율'], [3.5, 3.5, 3.5, 3.5, 3.5], [3, 2, 3, 4, 2], '업종 평균'), Object.assign(polar(360), { polar: { radialaxis: { range: [0, 6], dtick: 1 } } }), cfg);
+  Plotly.newPlot('c-tab3', radar(['재방문', '신규고객', '거주고객', '직장고객', '유동인구'], [45, 28, 30, 35, 35], [64, 22, 25, 48, 27], '업종 평균'), polar(360), cfg);
+
+  Plotly.newPlot('c-compete', [
+    { type: 'bar', x: ['업종 내 매출 순위', '상권 내 매출 순위'], y: [72, 59], name: '현재 가맹점', marker: { color: ['#78FB71', '#FFA172'] }, text: ['상위 28%', '상위 41%'], textposition: 'outside' },
+    { type: 'bar', x: ['업종 내 매출 순위', '상권 내 매출 순위'], y: [50, 50], name: '전체 평균', marker: { color: 'lightgray', opacity: 0.6 } }
+  ], Object.assign(base(340), { barmode: 'group', yaxis: { range: [0, 100], title: '순위 비율 (%)' }, shapes: [{ type: 'line', xref: 'paper', x0: 0, x1: 1, y0: 50, y1: 50, line: { dash: 'dot', color: 'rgba(255,0,0,.3)' } }] }), cfg);
+
+  // 5. 고객 분석 파이 3개
+  const pie = (labels, values, colors, hole) => [{ type: 'pie', labels, values, hole, marker: { colors }, textinfo: 'label+percent', sort: false }];
+  Plotly.newPlot('c-age', pie(['20대↓', '30대', '40대', '50대', '60대↑'], [18, 31, 24, 17, 10], ['#ff9999', '#66b3ff', '#99ff99', '#ffcc99', '#ff99cc'], 0.4), Object.assign(base(300), { showlegend: false }), cfg);
+  Plotly.newPlot('c-gender', pie(['남성', '여성'], [46, 54], ['#4169E1', '#FF69B4'], 0.5), Object.assign(base(300), { showlegend: false }), cfg);
+  Plotly.newPlot('c-type', pie(['거주 고객', '직장 고객', '유동인구'], [25, 48, 27], ['#78FB71', '#66B0FF', '#FFA172'], 0.4), Object.assign(base(300), { showlegend: false, annotations: [{ text: '직장', showarrow: false, font: { size: 16 } }] }), cfg);
+
+  // 6. 재방문/신규 라인 + 마지막 달 별 마커
+  const rv = months.map((_, i) => 55 + Math.round(8 * Math.sin(i / 3))), nw = months.map((_, i) => 28 - Math.round(5 * Math.sin(i / 4)));
+  Plotly.newPlot('c-retention', [
+    { type: 'scatter', mode: 'lines+markers', x: months, y: rv, name: '재방문', line: { color: '#2ca02c' } },
+    { type: 'scatter', mode: 'lines+markers', x: months, y: nw, name: '신규', line: { color: '#ff7f0e' } },
+    { type: 'scatter', mode: 'markers', x: [months[23]], y: [rv[23]], marker: { symbol: 'star', size: 14, color: '#2ca02c' }, showlegend: false },
+    { type: 'scatter', mode: 'markers', x: [months[23]], y: [nw[23]], marker: { symbol: 'star', size: 14, color: '#ff7f0e' }, showlegend: false }
+  ], Object.assign(base(380), { xaxis: { title: '기준년월', nticks: 6 }, yaxis: { title: '비중 (%)' } }), cfg);
+
+  const flow = wave(800, 2400, 18), top = [...flow].sort((a, b) => b - a)[7];
+  const avgFlow = flow.reduce((a, b) => a + b, 0) / 24;
+  Plotly.newPlot('c-flow1', [{ type: 'bar', x: hours, y: flow, marker: { color: flow.map(v => v >= top ? '#ff7f0e' : '#1f77b4') } }],
+    Object.assign(base(300), { xaxis: { title: '시간대', nticks: 8 }, yaxis: { title: '평균 유동인구 (명)' }, showlegend: false, shapes: [{ type: 'line', xref: 'paper', x0: 0, x1: 1, y0: avgFlow, y1: avgFlow, line: { dash: 'dot', color: '#888' } }] }), cfg);
+  Plotly.newPlot('c-flow2', ['10대↓', '10대', '20대', '30대', '40대', '50대', '60대↑'].map((n, k) => ({ type: 'scatter', mode: 'lines', stackgroup: 'one', name: n, x: hours, y: wave(60 + k * 20, 200 + (k === 2 || k === 3 ? 250 : 80), 18) })),
+    Object.assign(base(300), { xaxis: { title: '시간대', nticks: 8 }, yaxis: { title: '유동인구 (명)' } }), cfg);
+  Plotly.newPlot('c-flow3', [
+    { type: 'bar', name: '남성', x: hours, y: wave(380, 1100, 18), marker: { color: '#4169E1' } },
+    { type: 'bar', name: '여성', x: hours, y: wave(420, 1300, 18), marker: { color: '#FF69B4' } }
+  ], Object.assign(base(300), { barmode: 'stack', xaxis: { title: '시간대', nticks: 8 }, yaxis: { title: '유동인구 (명)' } }), cfg);
+
+  Plotly.newPlot('c-delivery', [{ type: 'scatter', mode: 'lines+markers', x: months, y: months.map((_, i) => 20 + Math.round(6 * Math.sin(i / 5))), name: '배달매출 비율', line: { color: '#9467bd' } }],
+    Object.assign(base(260), { xaxis: { nticks: 6 }, yaxis: { title: '비율 (%)' } }), cfg);
+
+  // 탭 전환: 숨겨진 상태에서 그린 차트는 폭이 0이라 표시 뒤 resize
+  document.querySelectorAll('.tabs button').forEach(btn => btn.addEventListener('click', () => {
+    btn.parentElement.querySelectorAll('button').forEach(b => {
+      const on = b === btn; b.setAttribute('aria-selected', on);
+      document.getElementById(b.dataset.tab).hidden = !on;
+    });
+    const plot = document.querySelector('#' + btn.dataset.tab + ' .chart');
+    Plotly.Plots.resize(plot);
+  }));
+})();
+</script>
+</body>
+</html>
