@@ -1,0 +1,24 @@
+<!-- @dsCard group="Layout" height=140 subtitle="영문 레이블 · 한글 H1 · 한 줄 설명 · 오른쪽 기간" -->
+<!doctype html>
+<html lang="ko">
+<head><meta charset="utf-8"><title>PageHeader</title></head>
+<body>
+<div class="oe" style="padding: var(--space-24) var(--space-32)">
+  <header class="oe-pagehead">
+    <div class="oe-pagehead__text">
+      <p class="oe-pagehead__eyebrow eyebrow">WEEKLY EDIT</p>
+      <h1 class="oe-pagehead__title page-title">주간 매장 리포트</h1>
+      <p class="oe-pagehead__desc body">이번 주 가게 성과와 동네 비교, 지금 할 일을 한 화면에 모았어요.</p>
+    </div>
+    <div class="oe-pagehead__aside">
+      <div class="oe-chips" role="tablist" aria-label="기간 단위"><button class="oe-chip chip" role="tab" aria-selected="false">오늘</button><button class="oe-chip chip" role="tab" aria-selected="true">이번 주</button><button class="oe-chip chip" role="tab" aria-selected="false">이번 달</button></div>
+      <div class="oe-period" role="group" aria-label="분석 기간">
+        <button class="oe-btn oe-btn--round" type="button" aria-label="이전 주"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <span class="oe-period__label label">12월 1일 – 7일</span>
+        <button class="oe-btn oe-btn--round" type="button" aria-label="다음 주" disabled><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      </div>
+    </div>
+  </header>
+</div>
+</body>
+</html>
