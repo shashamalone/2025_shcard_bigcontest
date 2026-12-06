@@ -1,7 +1,7 @@
 """마케팅 AI 상담의 의도 분류와 무드보드 이미지 검색.
 
 Streamlit 페이지(pages/2_🪽마케팅 AI Agent.py)와 FastAPI(api/main.py)가 같이 쓴다.
-키(GOOGLE_API_KEY, PEXELS_API_KEY)는 부르는 쪽이 agent/.env 를 읽어 환경변수로 넣는다.
+키(GOOGLE_API_KEY, PEXELS_API_KEY)는 부르는 쪽이 저장소 루트 .env 를 읽어 환경변수로 넣는다.
 """
 import os
 import random
@@ -25,9 +25,9 @@ def classify_user_intent(user_input: str) -> IntentClassification:
         from langchain_google_genai import ChatGoogleGenerativeAI  # 없으면 아래 규칙 분류로 폴백
         llm = ChatGoogleGenerativeAI(
             google_api_key=os.environ["GOOGLE_API_KEY"],
-            model="gemini-2.5-flash",
+            model="gemini-3.5-flash",
             temperature=0.0,
-            max_output_tokens=150
+            max_output_tokens=1024  # gemini-3.5-flash 는 답 전에 추론 토큰을 써서 150 이면 답이 잘린다(MAX_TOKENS)
         )
 
         prompt = f"""사용자 요청을 3가지 중 분류:

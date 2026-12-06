@@ -16,7 +16,7 @@ langgraph-checkpoint==2.0.8
 # ============================================================================
 pandas==2.2.3
 numpy==1.26.4
-pyarrow>=14  # parquet 로딩 (agent/data_store.py)
+pyarrow==18.1.0  # parquet 로딩 (agent/data_store.py). 최신 버전(26)은 NumPy 2 가 필요해 위 numpy 고정과 충돌
 
 # ============================================================================
 # Visualization

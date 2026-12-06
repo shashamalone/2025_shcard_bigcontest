@@ -4,7 +4,7 @@
 POST /marketing/run 은 잡 번호만 돌려주고, 화면은 GET /marketing/jobs/{id} 를 몇 초마다 조회한다.
 
 실행: 저장소 루트에서  uvicorn api.main:app --port 8000
-키: agent/.env (GOOGLE_API_KEY, TAVILY_API_KEY, PEXELS_API_KEY). marketing_system 이 import 될 때 읽는다.
+키: 저장소 루트 .env (GOOGLE_API_KEY, TAVILY_API_KEY, PEXELS_API_KEY). marketing_system 이 import 될 때 읽는다.
 """
 import math
 import os
@@ -24,7 +24,7 @@ from pydantic import BaseModel, Field
 
 AGENT_DIR = Path(__file__).resolve().parent.parent / "agent"
 sys.path.insert(0, str(AGENT_DIR))
-load_dotenv(AGENT_DIR / ".env")  # 이미 환경변수가 있으면(배포) 덮지 않는다
+load_dotenv(AGENT_DIR.parent / ".env")  # 이미 환경변수가 있으면(배포) 덮지 않는다
 
 import data_store  # noqa: E402  agent/data_store.py
 from marketing_helpers import classify_user_intent, fetch_moodboard_image  # noqa: E402

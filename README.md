@@ -324,7 +324,7 @@ npx vercel deploy --prod --archive=tgz
 | `GET /images?keyword=` | 무드보드 사진(Pexels) |
 
 ```bash
-# 저장소 루트에서. 에이전트 패키지(agent/requirements.txt)와 agent/.env 의 키가 필요합니다
+# 저장소 루트에서. 에이전트 패키지(agent/requirements.txt)와 저장소 루트 .env 의 키가 필요합니다
 pip install -r agent/requirements.txt -r api/requirements.txt
 uvicorn api.main:app --port 8000
 
@@ -335,7 +335,7 @@ cd web && NEXT_PUBLIC_AGENT_API=http://localhost:8000 npm run build
 python -m api.test_api
 ```
 
-환경변수: `GOOGLE_API_KEY`, `TAVILY_API_KEY`, `PEXELS_API_KEY`(agent/.env), `ALLOWED_ORIGINS`(화면 주소, 쉼표 구분, 기본 `http://localhost:3000`), `MAX_JOBS`(동시 상담 수, 기본 2), `DATA_BASE_URL`(데이터 내려받기 주소). 잡은 메모리에만 두어 서버를 다시 켜면 사라집니다.
+환경변수: `GOOGLE_API_KEY`, `TAVILY_API_KEY`, `PEXELS_API_KEY`(저장소 루트 .env), `ALLOWED_ORIGINS`(화면 주소, 쉼표 구분, 기본 `http://localhost:3000`), `MAX_JOBS`(동시 상담 수, 기본 2), `DATA_BASE_URL`(데이터 내려받기 주소). 잡은 메모리에만 두어 서버를 다시 켜면 사라집니다.
 
 
 

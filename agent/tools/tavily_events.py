@@ -8,7 +8,7 @@ from langchain.tools import StructuredTool
 from pydantic import BaseModel, Field
 
 # ── ENV & Tool ──────────────────────────────────────────────────────────────
-load_dotenv()
+load_dotenv(os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), ".env"))  # 저장소 루트 .env
 assert os.getenv("TAVILY_API_KEY"), "TAVILY_API_KEY가 .env에 없습니다!"
 # (선택) 다른 곳에서 쓸 수 있으므로 강제 미검증
 # os.getenv("KCISA_SERVICE_KEY")

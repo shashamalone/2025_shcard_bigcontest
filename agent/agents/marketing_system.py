@@ -25,9 +25,9 @@ import time
 from datetime import datetime, date, timedelta
 from dotenv import dotenv_values, load_dotenv
 
-env_path = Path(__file__).resolve().parents[1] / ".env"
+env_path = Path(__file__).resolve().parents[2] / ".env"  # 저장소 루트 .env
 load_dotenv(dotenv_path=env_path)
-# Gemini 키는 agent/.env를 우선하고 GOOGLE_API_KEY만 사용합니다.
+# Gemini 키는 저장소 루트 .env 를 우선하고 GOOGLE_API_KEY만 사용합니다.
 google_api_key = dotenv_values(env_path, interpolate=False).get("GOOGLE_API_KEY")
 if google_api_key is not None:
     os.environ["GOOGLE_API_KEY"] = google_api_key
@@ -50,7 +50,7 @@ import sys as _sys_path_guard
 _sys_path_guard.path.append(str(Path(__file__).resolve().parent.parent))  # agent/ (data_store)
 import data_store
 
-MODEL_NAME = "gemini-2.5-flash"
+MODEL_NAME = "gemini-3.5-flash"
 DATA_DIR =os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "data")
 
 # ============================================================================

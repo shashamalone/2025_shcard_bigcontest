@@ -1,6 +1,6 @@
 """실행: python test/check_api_keys.py
 
-기본값은 agent/.env이며 --env 경로로 변경할 수 있습니다.
+기본값은 저장소 루트 .env이며 --env 경로로 변경할 수 있습니다.
 Gemini는 모델 목록, Pexels는 이미지 검색, Tavily는 기본 검색을 요청합니다.
 Tavily 검색은 API 크레딧을 사용할 수 있습니다. 키와 응답 본문은 출력하지 않습니다.
 """
@@ -16,8 +16,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--env", type=Path,
-        default=Path(__file__).resolve().parents[1] / "agent" / ".env",
-        help="읽을 .env 파일 경로 (기본: agent/.env)",
+        default=Path(__file__).resolve().parents[1] / ".env",
+        help="읽을 .env 파일 경로 (기본: 저장소 루트 .env)",
     )
     args = parser.parse_args()
     if not args.env.is_file():
