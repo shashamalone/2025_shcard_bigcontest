@@ -172,7 +172,7 @@ function StorePicker({ stores, picked, onPick }: { stores: StoreIndex[]; picked:
               return (
                 <li key={s.id} role="option" aria-selected={picked?.id === s.id} aria-disabled={!ok}>
                   <button type="button" className="body" disabled={!ok} onClick={() => { onPick(s.id); setOpen(false); }}>
-                    <span>{s.name}{ok && <span className="oe-flag oe-flag--key flag">체험 가능</span>}</span>
+                    <span>{s.name}{ok && <span className="oe-flag oe-flag--key flag">Agent 실행 가능</span>}</span>
                     <small>{s.industry} · {s.area ?? '상권 정보 없음'}{!ok && ' · 준비 중'}</small>
                   </button>
                 </li>

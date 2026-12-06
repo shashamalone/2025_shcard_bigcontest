@@ -15,8 +15,8 @@ type Kind = 'auto' | TaskKey;
 type View = 'result' | 'mockup';
 type Source = 'sample' | 'mock' | 'live';
 const VIEWS: [View, string, string][] = [
-  ['result', '결과 버전', '실제 상담 결과를 실제로 출력한 예시를 보여드립니다. AI 상담 실제 결과물은 10분 정도 소요됩니다.'],
-  ['mockup', '목업 버전', '화면 구성을 보여 주는 가짜 값이에요. 실제 분석 결과가 아니에요.'],
+  ['result', '결과 버전', '실제 상담 결과를 실제로 출력한 예시를 보여줘요.\n전체 AI 상담 실제 결과물 출력은 10분 정도 소요돼요.'],
+  ['mockup', '목업 버전', '미리 실제 분석 결과를 화면에 보여주는 버전이에요. \n 실제 Agent 실행 시 이렇게 결과가 나와요.'],
 ];
 const SOURCE: Record<Source, string> = { sample: '예시', mock: '목업', live: '방금 실행' };
 const TASK_KEYS: TaskKey[] = ['strategy', 'tactic', 'content'];
