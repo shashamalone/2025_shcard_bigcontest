@@ -101,13 +101,14 @@ export default function Welcome() {
             <p className="eyebrow ob-eyebrow">STEP 2 / 2</p>
             <h1 className="insight-title ob-title"><span className="oe-mark">사업자 등록증</span>을 올려 주세요</h1>
             <p className="body ob-desc">사장님 본인 가게인지 확인해요. 올린 파일은 저장하지 않아요.</p>
-            {/* shortcut: 실제 검증 없이 인증 완료로 처리하고 파일은 브라우저 밖으로 보내지 않는다, 검증 서버가 생기면 여기서 올린다 */}
+            {/* shortcut: 체험용이라 파일 없이도 인증 완료로 처리하고 파일은 브라우저 밖으로 보내지 않는다, 검증 서버가 생기면 파일 필수로 되돌리고 여기서 올린다 */}
             <label className="ob-drop body-sm">
               <input type="file" accept="image/*,application/pdf" onChange={e => setFile(e.target.files?.[0]?.name ?? '')} />
               <span className="oe-btn oe-btn--outline oe-btn--sm label">파일 선택</span>
               <span>{file || '이미지 또는 PDF 파일을 올려 주세요'}</span>
             </label>
-            <button className="oe-btn oe-btn--primary label ob-wide" type="button" disabled={!file} onClick={verify}>인증하기</button>
+            <button className="oe-btn oe-btn--primary label ob-wide" type="button" onClick={verify}>인증하기</button>
+            <p className="meta ob-hint">체험용이라 파일 없이도 인증할 수 있어요.</p>
           </section>
         )}
 
