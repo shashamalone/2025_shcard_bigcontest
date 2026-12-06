@@ -1,0 +1,46 @@
+<!-- @dsCard height=320 -->
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>Owner's Edit</title>
+<style>
+  html, body { margin: 0; height: 100%; }
+  body { background: var(--canvas); color: var(--ink); font-family: var(--font-sans); overflow: hidden; }
+  .cover { position: relative; height: 320px; overflow: hidden; }
+  .art { position: absolute; top: 0; left: 480px; width: 480px; height: 320px; overflow: hidden; }
+  .art svg { display: block; width: 480px; height: 320px; }
+  .slab { fill: var(--surface-inverse); }
+  .key { fill: var(--key); }
+  .point { fill: var(--point); }
+  .cut { fill: var(--canvas); font-family: var(--font-sans); font-weight: 800; font-size: 440px; letter-spacing: -0.04em; }
+  .blk { rx: var(--radius-lg); }
+  .words { position: absolute; left: var(--space-32); bottom: var(--space-32); max-width: 440px; }
+  .name { margin: 0; font-size: 104px; line-height: .95; font-weight: 800; letter-spacing: -0.04em; color: var(--ink); }
+  .tag { margin: var(--space-16) 0 0 4px; font-size: 14px; line-height: 20px; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="cover">
+  <div class="art" aria-hidden="true">
+    <svg viewBox="0 0 480 320" width="480" height="320">
+<!--
+  blocks      surface-inverse slab 304x296 bleeding off the top and right edge (the deep ink #191f28) · key 128x200 bleeding off the top (Primary Blue, second largest) · point 64x64 (2 x space-32, the point colour kept small) — about 38% of 960x320
+  arrangement one tall slab with two satellites stacked in a column, space-24 gutter, space-32 between the satellites, bottoms on one line
+  pattern     one oversized numeral "4" (Pretendard at display weight, the rank in "24곳 중 4등") cut out of the slab in canvas and clipped by it — chosen from "숫자는 크게, 메타는 작게"
+  scales      sides in space-32 / space-16 multiples; gutters space-24 and space-32; every corner radius-lg, the card radius (16px, the system is soft-cornered)
+-->
+      <defs><clipPath id="slab-clip"><rect class="blk" x="176" y="-16" width="304" height="296"/></clipPath></defs>
+      <rect class="key blk" x="24" y="-16" width="128" height="200"/>
+      <rect class="point blk" x="24" y="216" width="64" height="64"/>
+      <rect class="slab blk" x="176" y="-16" width="304" height="296"/>
+      <g clip-path="url(#slab-clip)"><text class="cut" x="200" y="306">4</text></g>
+    </svg>
+  </div>
+  <div class="words">
+    <h1 class="name">Owner's<br>Edit</h1>
+    <p class="tag">숫자는 크게, 판단은 쉽게 — 사장님을 위한 에디토리얼 대시보드</p>
+  </div>
+</div>
+</body>
+</html>

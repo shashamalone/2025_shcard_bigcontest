@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>장사친구 | AI 마케팅 상담 (목업 v3, 더미 데이터)</title>
+<!-- 디자인 시스템(doc/design, Owner's Edit). 웹앱과 같은 복사본을 쓴다 -->
+<link rel="stylesheet" href="../web/public/design/tokens.css">
+<link rel="stylesheet" href="../web/public/design/components/bundle.css">
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>
+<style>
+  /* 시스템에 없는 이 화면 전용 조각만. 값은 모두 토큰 */
+  .jc-brand { color: var(--ink); white-space: nowrap; }
+  .oe .oe-page { max-width: 1200px; padding-left: var(--space-16); padding-right: var(--space-16); }
+  .oe-tab { text-decoration: none; }
+
+  /* 목업 전용: 상태 전환 띠 (실제 화면에는 없음) */
+  .mockbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); padding: var(--space-8) var(--space-12); border: var(--stroke-1) dashed var(--field-border); border-radius: var(--radius-md); color: var(--ink-tertiary); }
+
+  /* 한 화면 두 칸: 왼쪽 요청(Streamlit 의 사이드바 자리), 오른쪽 결과 */
+  .ag-row { grid-template-columns: 360px minmax(0, 1fr); }
+  .ag-ask { position: sticky; top: var(--space-12); }
+  .ag-ask textarea, .ag-fields input, .ag-fields textarea { display: block; width: 100%; padding: var(--space-8) var(--space-12); font: var(--text-body); color: var(--ink);
+    background: var(--canvas); border: var(--stroke-1) solid var(--field-border); border-radius: var(--radius-md); resize: vertical; }
+  .ag-ask textarea { min-height: 88px; }
+  .ag-intent[hidden], .ag-ask fieldset[hidden] { display: none; }
+  .ag-ask fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+  .ag-ask legend { padding: 0; margin-bottom: var(--space-8); color: var(--ink); }
+  .ag-types label { display: grid; grid-template-columns: auto 1fr auto; gap: 0 var(--space-8); align-items: baseline; padding: var(--space-8) 0; cursor: pointer; }
+  .ag-types label + label { border-top: var(--stroke-1) solid var(--rule); }
+  .ag-types input { accent-color: var(--key); margin: 0; transform: translateY(2px); }
+  .ag-types b { color: var(--ink-secondary); font-weight: 600; }
+  .ag-types label:has(input:checked) b { color: var(--ink); font-weight: 700; }
+  .ag-types small { grid-column: 2 / -1; font: var(--text-meta); color: var(--muted); }
+  .ag-types span { color: var(--muted); }
+  .ag-fields { display: grid; gap: var(--space-8); }
+  .ag-fields label { display: grid; gap: var(--space-2); color: var(--ink-tertiary); }
+  .ag-start { width: 100%; }
+  .ag-eta { text-align: center; color: var(--muted); min-height: 18px; }
+
+  /* 오른쪽: 상태별 표시 body[data-state] */
+  [data-show] { display: none; }
+  body[data-state="idle"] [data-show~="idle"], body[data-state="running"] [data-show~="running"], body[data-state="result"] [data-show~="result"] { display: flex; }
+  .ag-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ag-3.stretch { align-items: stretch; }
+  .tabpanel[hidden] { display: none; }
+  .ag-restabs { border-bottom: var(--stroke-1) solid var(--rule); }
+  .ag-restabs .oe-tab { min-height: 44px; }
+
+  /* 도장: 장사친구 추천. 서비스의 얼굴이라 시스템 밖 요소로 남긴다 */
+  .jc-verdict { display: flex; gap: var(--space-20); align-items: center; }
+  .jc-verdict > div:last-child { display: grid; gap: var(--space-8); min-width: 0; }
+  .jc-stamp { flex: none; width: 104px; height: 104px; border-radius: var(--radius-full); border: 4px double var(--key); color: var(--key-text);
+    display: grid; place-content: center; text-align: center; transform: rotate(-9deg); font-weight: 800; line-height: 1.15; }
+  .jc-stamp small { font-size: 11px; font-weight: 600; letter-spacing: .08em; }
+  .jc-stamp span { font-size: 28px; letter-spacing: -.03em; }
+
+  /* 카드 안 목록: 행 사이에만 선 */
+  .jc-list > li { padding: var(--space-8) 0; color: var(--ink-secondary); }
+  .jc-list > li + li { border-top: var(--stroke-1) solid var(--rule); }
+  .jc-list > li:first-child { padding-top: 0; } .jc-list > li:last-child { padding-bottom: 0; }
+  .jc-list b { display: block; color: var(--ink); font-weight: 600; }
+  .jc-list small { display: block; font: var(--text-meta); color: var(--muted); }
+  .ag-4p { display: grid; grid-template-columns: 3.6em 1fr; }
+  .ag-4p dt, .ag-4p dd { padding: var(--space-6) 0; border-top: var(--stroke-1) solid var(--rule); }
+  .ag-4p dt:first-of-type, .ag-4p dd:first-of-type { border-top: 0; padding-top: 0; }
+  .ag-4p dt { color: var(--ink); } .ag-4p dd { color: var(--ink-secondary); }
+  .ag-rows > li { display: grid; grid-template-columns: 7em minmax(0, 1fr); gap: var(--space-12); align-items: baseline; }
+  .ag-rows .when { color: var(--ink); }
+  .ag-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-12); }
+  .ag-facts p { display: grid; } .ag-facts .meta { color: var(--muted); } .ag-facts .label { color: var(--ink); }
+  .ag-copy > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-12); align-items: center; }
+  .ag-mood { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--space-8); }
+  .ag-mood figure { aspect-ratio: 4 / 5; border-radius: var(--radius-md); background: var(--surface-sunken); display: flex; align-items: flex-end; padding: var(--space-8); color: var(--ink-tertiary); }
+  .ag-report { color: var(--ink-secondary); max-width: 46em; }
+  .ag-clock { display: flex; align-items: baseline; gap: var(--space-8); color: var(--muted); }
+  .ag-clock .numeral-md { color: var(--ink); }
+  .oe-progress.wide { max-width: none; }
+  .ag-sec { color: var(--ink-secondary); }
+  .ag-push { margin-top: auto; color: var(--muted); }
+  .ag-foot { color: var(--muted); display: grid; gap: var(--space-4); }
+  .oe .ag-foot ul { list-style: disc; padding-left: 1.4em; }
+
+  @media (max-width: 900px) {
+    .ag-row, .ag-3, .ag-facts { grid-template-columns: minmax(0, 1fr); }
+    .ag-ask { position: static; }
+    .ag-mood { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .jc-verdict { align-items: flex-start; gap: var(--space-12); }
+    .jc-stamp { width: 80px; height: 80px; } .jc-stamp span { font-size: 21px; }
+    .insight-title { font-size: 22px; line-height: 30px; }
+    .page-title { font-size: 26px; line-height: 34px; }
+    .ag-rows > li { grid-template-columns: 5.5em minmax(0, 1fr); }
+  }
+</style>
+</head>
+<body data-state="idle">
+<div class="oe"><div class="oe-page">
+  <div class="oe-topbar">
+    <div class="oe-topbar__store">
+      <span class="jc-brand card-title">장사친구</span>
+      <button class="oe-chip oe-chip--filter label" type="button" aria-haspopup="listbox">샘플 식당 A <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    </div>
+    <nav class="oe-tabs" aria-label="화면">
+      <a class="oe-tab tab" href="dashboard.html" aria-selected="false">가게 성적표</a>
+      <a class="oe-tab tab" href="#" aria-current="page" aria-selected="true">AI 마케팅 상담</a>
+    </nav>
+    <p class="oe-topbar__status meta">신한카드 가맹점 데이터 기준</p>
+  </div>
+
+  <header class="oe-pagehead">
+    <div class="oe-pagehead__text">
+      <p class="oe-pagehead__eyebrow eyebrow">AI CONSULTING</p>
+      <h1 class="oe-pagehead__title page-title">AI 마케팅 상담</h1>
+      <p class="oe-pagehead__desc body">한식 · 샘플상권 · 가게 데이터를 AI 마케팅 팀이 함께 보고 전략, 상황 대응, 콘텐츠를 만들어 드려요.</p>
+    </div>
+  </header>
+
+  <div class="mockbar meta">
+    <b>목업 확인용 (실제 화면에는 없음)</b> 오른쪽 상태
+    <span class="oe-chips" id="states">
+      <button class="oe-chip chip" data-s="idle">시작 전</button><button class="oe-chip chip" data-s="running">진행 중</button>
+      <button class="oe-chip chip" data-s="result" data-t="strategy">결과: 종합 전략</button><button class="oe-chip chip" data-s="result" data-t="tactic">결과: 상황 전술</button><button class="oe-chip chip" data-s="result" data-t="content">결과: 콘텐츠 가이드</button>
+    </span>
+  </div>
+
+  <div class="oe-row ag-row">
+    <!-- 왼쪽: 상담 요청 (항상 보임) -->
+    <section class="oe-card ag-ask" aria-label="상담 요청">
+      <header class="oe-card__head"><div class="oe-card__heading"><h2 class="oe-card__title card-title">상담 요청</h2><p class="oe-card__sub meta">고민을 적거나 종류를 골라요</p></div></header>
+      <div class="oe-card__body">
+        <textarea id="q" aria-label="고민 내용" placeholder="예: 비 오는 날 매출을 높일 방법을 알려줘"></textarea>
+        <div class="oe-chips" id="examples" aria-label="예시 질문"></div>
+        <p class="oe-note body-sm ag-intent" id="intent" hidden></p>
+        <fieldset><legend class="label">상담 종류</legend><div class="ag-types body" id="types"></div></fieldset>
+        <fieldset id="situation" hidden>
+          <legend class="label">상황 정보</legend>
+          <div class="ag-fields meta">
+            <span class="oe-chips" id="mode"><button type="button" class="oe-chip chip" aria-pressed="true">날씨 기준</button><button type="button" class="oe-chip chip" aria-pressed="false">행사 기준</button></span>
+            <label>지역<input value="샘플동"></label>
+            <label>기간<input value="2026-12-05 ~ 2026-12-11"></label>
+            <label>상황 설명 (선택)<textarea rows="2" placeholder="예: 주말에 강한 비 예보"></textarea></label>
+          </div>
+        </fieldset>
+        <button class="oe-btn oe-btn--primary label ag-start" id="start" type="button">상담 시작</button>
+        <p class="meta ag-eta" id="eta"></p>
+      </div>
+    </section>
+
+    <!-- 오른쪽: 시작 전 / 진행 / 결과 탭 -->
+    <div id="out">
+      <div class="oe-group" data-show="idle">
+        <section class="oe-card oe-summary" aria-label="서비스 소개">
+          <div class="oe-card__body">
+            <p class="oe-summary__label label">처음이신가요</p>
+            <h2 class="oe-summary__title insight-title">가게 데이터로 <span class="oe-mark">세 가지 상담</span>을 해 드려요</h2>
+            <p class="oe-summary__dek body">매출, 손님 구성, 동네 유동인구, 날씨와 행사를 AI 마케팅 팀이 함께 봐요. 왼쪽에 고민을 적으면 <strong class="oe-key">1분 ~ 2분 30초</strong> 뒤 이 자리에서 탭으로 결과를 볼 수 있어요.</p>
+            <div class="oe-summary__foot">
+              <div class="oe-summary__tags"><span class="oe-tag chip">1 왼쪽에 고민 적기</span><span class="oe-tag chip">2 AI 가 분석</span><span class="oe-tag chip">3 탭으로 결과 보기</span></div>
+            </div>
+          </div>
+        </section>
+        <div class="oe-row ag-3 stretch" id="services"></div>
+      </div>
+
+      <div class="oe-group" data-show="running" aria-live="polite">
+        <section class="oe-card">
+          <header class="oe-card__head">
+            <div class="oe-card__heading"><h2 class="oe-card__title card-title" id="run-title"></h2></div>
+            <div class="oe-card__aside"><p class="ag-clock"><span class="numeral-md" id="elapsed">0:00</span><span class="meta">예상 <span id="run-eta"></span></span></p></div>
+          </header>
+          <div class="oe-card__body">
+            <div class="oe-progress wide" role="progressbar" aria-label="진행" aria-valuemin="0" aria-valuemax="100"><span class="oe-progress__track"><span class="oe-progress__fill" id="meter" style="--v: 0"></span></span></div>
+            <ol class="oe-ranklist" id="steps"></ol>
+            <p class="oe-note body"><span>다른 탭을 보고 와도 괜찮아요. 이 탭만 닫지 말아 주세요.</span></p>
+          </div>
+        </section>
+      </div>
+
+      <div class="oe-group" data-show="result" id="result">
+        <header class="oe-section-head">
+          <div class="oe-section-head__text"><p class="oe-section-head__eyebrow eyebrow">RESULT</p><h2 class="oe-section-head__title section-title" id="res-title"></h2></div>
+          <p class="oe-section-head__note meta" id="res-q"></p>
+        </header>
+        <nav class="oe-tabs ag-restabs" role="tablist" id="tabs" aria-label="결과"></nav>
+
+        <div class="tabpanel oe-group" id="p-cards">
+          <div class="oe-row oe-row--top">
+            <section class="oe-card oe-summary" aria-label="추천 전략">
+              <div class="oe-card__body">
+                <div class="jc-verdict">
+                  <div class="jc-stamp" aria-hidden="true"><small>장사친구</small><span>추천</span></div>
+                  <div>
+                    <p class="oe-summary__label label">추천 전략</p>
+                    <h3 class="oe-summary__title insight-title" id="pick-title"></h3>
+                    <p class="oe-summary__dek body" id="pick-why"></p>
+                  </div>
+                </div>
+                <div class="oe-summary__foot">
+                  <div class="oe-summary__tags"><span class="oe-tag oe-tag--good chip">먼저 할 일</span></div>
+                  <p class="oe-summary__note meta">전략 3가지 중 1순위 · 더미 데이터</p>
+                </div>
+              </div>
+            </section>
+            <section class="oe-action" aria-labelledby="act-title">
+              <p class="oe-action__eyebrow eyebrow">NEXT ACTION · 추천 액션</p>
+              <h3 id="act-title" class="oe-action__title section-title">15분 안에 나오는 점심 세트를 만들어 보세요</h3>
+              <p class="oe-action__why body-sm">직장 손님이 <strong class="oe-em">48%</strong>로 가장 많은데 점심 회전이 느려요. 세트 2종으로 줄 서는 시간을 줄여 보세요.</p>
+              <div class="oe-action__foot">
+                <div class="oe-action__evidence">
+                  <p class="oe-action__stat"><span class="numeral-md">48<span class="oe-unit">%</span></span><span class="meta">직장 손님 비중 · 더미</span></p>
+                  <p class="oe-action__stat"><span class="numeral-md">15<span class="oe-unit">%</span></span><span class="meta">점심 매출 건수 기대 증가</span></p>
+                </div>
+                <div class="oe-action__actions"><button class="oe-btn oe-btn--primary label" type="button" data-go="p-report">보고서 보기</button></div>
+              </div>
+            </section>
+          </div>
+          <div class="oe-row ag-3" id="cards"></div>
+        </div>
+
+        <div class="tabpanel" id="p-map">
+          <div class="oe-row oe-row--detail">
+            <section class="oe-card">
+              <header class="oe-card__head">
+                <div class="oe-card__heading"><h3 class="oe-card__title card-title">시장 위치</h3><p class="oe-card__sub meta">비슷한 가게 무리와 내 가게</p></div>
+                <div class="oe-card__aside"><p class="oe-legend meta"><span><span class="oe-dot"></span>내 가게</span><span><span class="oe-dot oe-dot--compare"></span>가게 무리 (클수록 많음)</span></p></div>
+              </header>
+              <div class="oe-card__body"><div id="map" role="img" aria-label="가게 무리 4개와 내 가게의 위치"></div>
+                <p class="oe-note body"><span id="map-note"></span></p></div>
+            </section>
+            <section class="oe-card">
+              <header class="oe-card__head"><div class="oe-card__heading"><h3 class="oe-card__title card-title">가게 무리</h3><p class="oe-card__sub meta">같은 업종 233곳</p></div></header>
+              <div class="oe-card__body"><ol class="oe-ranklist" id="clusters"></ol></div>
+            </section>
+          </div>
+        </div>
+
+        <div class="tabpanel" id="p-report">
+          <section class="oe-card">
+            <header class="oe-card__head"><div class="oe-card__heading"><h3 class="oe-card__title card-title">보고서</h3><p class="oe-card__sub meta">추천 전략과 실행 계획</p></div>
+              <div class="oe-card__aside"><button class="oe-btn oe-btn--outline oe-btn--sm label" type="button">보고서 내려받기</button></div></header>
+            <div class="oe-card__body"><div class="ag-report body" id="report"></div></div>
+          </section>
+        </div>
+
+        <div class="tabpanel oe-group" id="p-tactic">
+          <div class="oe-row oe-row--top">
+            <section class="oe-card oe-summary" aria-label="이번 주 상황">
+              <div class="oe-card__body">
+                <p class="oe-summary__label label">이번 주 상황</p>
+                <h3 class="oe-summary__title insight-title">토요일 비 예보, <span class="oe-mark">포장과 배달</span>로 손님을 잡으세요</h3>
+                <p class="oe-summary__dek body">토요일 강수 확률이 <strong class="oe-key">80%</strong>, 예상 강수량은 20mm예요. 비 오는 날은 매장 손님이 줄어드는 만큼 포장 주문을 미리 알려 두세요.</p>
+                <div class="oe-summary__foot">
+                  <div class="oe-summary__tags"><span class="oe-tag oe-tag--watch chip">토요일 비</span><span class="oe-tag chip">날씨 기준</span></div>
+                  <p class="oe-summary__note meta">샘플동 · 12월 5일 – 11일 · 더미 데이터</p>
+                </div>
+              </div>
+            </section>
+            <section class="oe-action" aria-labelledby="tac-act">
+              <p class="oe-action__eyebrow eyebrow">NEXT ACTION · 추천 액션</p>
+              <h3 id="tac-act" class="oe-action__title section-title">금요일 저녁에 포장 할인을 미리 알려 보세요</h3>
+              <p class="oe-action__why body-sm">비 오는 토요일에는 <strong class="oe-em">포장 10% 할인</strong>이 있다고 카카오톡 채널과 인스타그램에 올려 두세요.</p>
+              <div class="oe-action__foot">
+                <div class="oe-action__evidence">
+                  <p class="oe-action__stat"><span class="numeral-md">80<span class="oe-unit">%</span></span><span class="meta">토요일 강수 확률</span></p>
+                  <p class="oe-action__stat"><span class="numeral-md">20<span class="oe-unit">mm</span></span><span class="meta">예상 강수량</span></p>
+                </div>
+              </div>
+            </section>
+          </div>
+          <section class="oe-card">
+            <header class="oe-card__head"><div class="oe-card__heading"><h3 class="oe-card__title card-title">이번 주 할 일</h3><p class="oe-card__sub meta">날짜 순</p></div></header>
+            <div class="oe-card__body"><ol class="jc-list ag-rows body" id="todo"></ol></div>
+          </section>
+        </div>
+
+        <div class="tabpanel oe-group" id="p-content">
+          <div class="oe-row oe-row--top">
+            <section class="oe-card oe-summary" aria-label="콘텐츠 방향">
+              <div class="oe-card__body">
+                <p class="oe-summary__label label">콘텐츠 방향</p>
+                <h3 class="oe-summary__title insight-title"><span class="oe-mark">빨리 먹는 든든한 한 끼</span>를 짧고 구체적으로 알려요</h3>
+                <p class="oe-summary__dek body" id="cg-strategy"></p>
+              </div>
+            </section>
+            <section class="oe-card">
+              <header class="oe-card__head"><div class="oe-card__heading"><h3 class="oe-card__title card-title">말투와 대상</h3></div></header>
+              <div class="oe-card__body">
+                <div class="oe-summary__tags" id="tone"></div>
+                <p class="body ag-sec" id="audience"></p>
+              </div>
+            </section>
+          </div>
+          <div class="oe-row oe-row--wide-left">
+            <section class="oe-card">
+              <header class="oe-card__head"><div class="oe-card__heading"><h3 class="oe-card__title card-title">분위기 참고 사진</h3><p class="oe-card__sub meta">실제 화면에서는 키워드에 맞는 사진이 들어가요</p></div></header>
+              <div class="oe-card__body"><div class="ag-mood" id="mood"></div></div>
+            </section>
+            <section class="oe-card">
+              <header class="oe-card__head"><div class="oe-card__heading"><h3 class="oe-card__title card-title">피해야 할 것</h3></div></header>
+              <div class="oe-card__body"><ul class="jc-list body" id="avoid"></ul>
+                <p class="oe-note oe-note--attention body"><span><strong class="oe-em">확인되지 않은 효능 문구</strong>는 올리지 마세요.</span></p></div>
+            </section>
+          </div>
+        </div>
+
+        <div class="tabpanel" id="p-channels"><div class="oe-row oe-row--half" id="channels"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <footer class="ag-foot meta">
+    <p>목업 v3. 모든 내용은 더미예요. 디자인 시스템(doc/design)의 토큰과 컴포넌트를 그대로 썼고, 도장만 시스템 밖 요소로 남겼어요.</p>
+    <ul>
+      <li>한 화면 구성: 왼쪽은 상담 요청(Streamlit 의 사이드바 자리), 오른쪽만 시작 전 → 진행 → 결과 탭으로 바뀌어요.</li>
+      <li>결과 탭: 종합 전략은 전략 카드 / 시장 위치 / 최종 보고서, 상황 전술은 상황 전술 / 전략 카드 / 시장 위치, 콘텐츠 가이드는 콘텐츠 방향 / 채널별 가이드 / 보고서.</li>
+      <li>정해야 하는 것: 상황 전술의 할 일 표와 날씨 숫자(지금 결과는 글 한 덩어리), 추천 이유와 추천 액션 문장(지금 결과에는 제목과 우선순위만), 진행 단계 표시(progress_callback 을 잡 상태에 연결).</li>
+    </ul>
+  </footer>
+</div></div>
+
+<script>
+// 더미 데이터. 키 이름은 run_marketing_system 결과(strategy_cards, selected_strategy, stp_output, final_report, tactical_card, content_guide)를 따른다.
+const TYPES = {
+  auto:     { name: '알아서 골라 주세요', desc: '적어 주신 내용을 보고 AI가 골라요', eta: '' },
+  strategy: { name: '종합 전략', en: 'STRATEGY', desc: '시장 분석부터 전략 3가지와 보고서까지', eta: '1분 ~ 1분 30초', when: '가게 방향을 처음부터 잡고 싶을 때',
+              tabs: [['전략 카드', 'p-cards'], ['시장 위치', 'p-map'], ['최종 보고서', 'p-report']],
+              steps: [['시장 분석', '비슷한 가게 무리와 우리 가게 위치를 찾아요', '약 5초'], ['가게 데이터 연결', '매출, 손님 구성을 전략 항목에 맞춰요', '약 3초'], ['전략 3가지 작성', '데이터 근거로 전략 카드를 만들어요', '약 30초'], ['보고서 작성', '추천 전략과 실행 계획을 정리해요', '약 5초']] },
+  tactic:   { name: '상황 전술', en: 'TACTIC', desc: '날씨나 행사에 맞춘 이번 주 대응', eta: '2분 ~ 2분 30초', when: '비, 폭염, 동네 행사에 바로 대응할 때',
+              tabs: [['상황 전술', 'p-tactic'], ['전략 카드', 'p-cards'], ['시장 위치', 'p-map']],
+              steps: [['시장 분석', '비슷한 가게 무리와 우리 가게 위치를 찾아요', '약 5초'], ['전략 3가지 작성', '데이터 근거로 전략 카드를 만들어요', '약 30초'], ['상황 정보 수집', '날씨 예보와 동네 행사를 찾아요', '약 30초'], ['전술 작성', '이번 주 할 일을 정리해요', '약 80초']] },
+  content:  { name: '콘텐츠 가이드', en: 'CONTENT', desc: '인스타그램 등 채널별 글과 사진 방향', eta: '1분 ~ 1분 30초', when: 'SNS 에 무엇을 올릴지 막막할 때',
+              tabs: [['콘텐츠 방향', 'p-content'], ['채널별 가이드', 'p-channels'], ['보고서', 'p-report']],
+              steps: [['시장 분석', '비슷한 가게 무리와 우리 가게 위치를 찾아요', '약 5초'], ['전략 작성', '콘텐츠의 바탕이 될 전략을 만들어요', '약 30초'], ['콘텐츠 가이드 작성', '분위기 사진과 채널별 가이드를 만들어요', '약 30초']] },
+};
+const GIVES = { strategy: ['데이터 근거가 붙은 전략 카드 3장과 추천 1개', '비슷한 가게들 속 우리 가게 위치', '실행 계획이 담긴 보고서'],
+                tactic: ['날씨, 행사 요약과 이번 주 할 일', '바탕이 된 전략 카드 3장', '우리 가게 위치'],
+                content: ['브랜드 말투, 대상 손님, 분위기 사진', '채널별 문구와 해시태그(바로 복사)', '올리는 시간, 횟수, 피해야 할 것'] };
+const EXAMPLES = [['비 오는 날 매출을 높일 방법을 알려줘', 'tactic'], ['인스타그램 콘텐츠 아이디어가 필요해', 'content'], ['우리 가게 마케팅 전략을 처음부터 짜 줘', 'strategy']];
+const R = {
+  selected_strategy: { title: '점심 직장인 세트로 회전율 높이기', expected_outcome: '점심 시간대 매출 건수 15% 증가를 기대해요', why: '직장 손님 비중이 48%로 가장 높고 점심 유동인구가 많은데, 객단가에 비해 회전이 느려요.' },
+  strategy_cards: [
+    { title: '점심 직장인 세트로 회전율 높이기', priority: 'high', positioning_concept: '12시에 줄 서지 않는 든든한 한 끼', strategy_4p: { product: '15분 안에 나오는 점심 세트 2종', price: '세트 9,900원, 5회 방문 시 1회 무료', place: '11시 30분 ~ 13시 30분 포장 전용 창구', promotion: '주변 사무실 단체 주문 쿠폰' }, expected_outcome: ['점심 매출 건수 ', '15% 증가', ' 기대'], data_evidence: ['직장 손님 비중 48% (더미)', '12시 유동인구가 하루 중 최대 (더미)', '객단가 구간 상위 50~75% (더미)'] },
+    { title: '단골 적립으로 재방문 늘리기', priority: 'medium', positioning_concept: '올 때마다 알아봐 주는 동네 식당', strategy_4p: { product: '단골 전용 반찬 추가', price: '10회 적립 시 메인 메뉴 1개', place: '매장 방문 손님 대상', promotion: '카카오톡 채널 친구 추가 시 첫 적립 2배' }, expected_outcome: ['다시 온 손님 비중 ', '5%p 증가', ' 기대'], data_evidence: ['다시 온 손님 비중 64% (더미)', '처음 온 손님 비중 22% (더미)'] },
+    { title: '저녁 배달 메뉴 넓히기', priority: 'low', positioning_concept: '집에서도 먹는 그 집 맛', strategy_4p: { product: '배달 전용 2인 세트', price: '배달 최소 주문 15,000원', place: '배달 앱 2곳 입점', promotion: '첫 주문 3,000원 할인' }, expected_outcome: ['배달 매출 비중 ', '10%p 증가', ' 기대'], data_evidence: ['배달 매출 비중 낮음 (더미)', '저녁 거주 손님 수요 (더미)'] },
+  ],
+  stp_output: {
+    axes: ['가격대 (오른쪽일수록 높음)', '단골 성향 (위쪽일수록 높음)'],
+    cluster_profiles: [
+      { cluster_name: '가성비 회전형', characteristics: '가격이 낮고 손님 회전이 빠름', store_count: 84, pc1_mean: -1.6, pc2_mean: -0.6 },
+      { cluster_name: '동네 단골형', characteristics: '다시 오는 손님이 많고 거주 손님 중심', store_count: 52, pc1_mean: -0.4, pc2_mean: 1.5 },
+      { cluster_name: '프리미엄 목적형', characteristics: '객단가가 높고 찾아오는 손님 중심', store_count: 31, pc1_mean: 1.8, pc2_mean: 0.4 },
+      { cluster_name: '유동 의존형', characteristics: '지나가는 손님 비중이 높음', store_count: 66, pc1_mean: 0.5, pc2_mean: -1.4 },
+    ],
+    store_current_position: { cluster_name: '동네 단골형', pc1_score: 0.4, pc2_score: 0.9 },
+  },
+  final_report: '<strong>요약</strong><br>샘플 식당 A는 단골이 많은 편이지만 점심 직장 손님 수요를 다 받지 못하고 있어요. 점심 세트로 회전율을 높이는 전략을 먼저 권해요.<br><br><strong>실행 계획</strong><br>1주차: 세트 메뉴 2종 확정과 가격 표기<br>2주차: 포장 전용 창구 운영 시작<br>3주차: 주변 사무실 단체 주문 쿠폰 배포<br><br>(이 자리에 보고서 전문이 이어져요. 더미)',
+  tactical: { todo: [['목요일', '비 오는 날 전용 세트 문구 정하기', '국물 메뉴와 전을 묶은 2인 세트'], ['금요일 저녁', '카카오톡 채널과 인스타그램에 미리 알리기', '비 오는 토요일, 포장 10% 할인'], ['토요일', '포장 주문 창구 따로 운영', '11시 ~ 14시, 직원 1명 전담'], ['다음 주 월요일', '포장 주문 수를 확인하고 다음 비 예보에 다시 쓰기', '']] },
+  content_guide: {
+    overall_strategy: '점심에 빨리 먹을 수 있는 든든한 한 끼라는 점을, 직장인이 보는 시간에 짧고 구체적으로 알려요.',
+    brand_tone: ['든든한', '솔직한', '빠른', '동네 친구 같은'], target_audience: '샘플상권 주변에서 일하는 30~40대 직장인이에요. 점심 메뉴를 11시쯤 휴대폰으로 찾아요.',
+    mood_board: ['김 나는 국물', '나무 식탁', '점심 햇빛', '손으로 쓴 메뉴판', '포장 봉투'],
+    channels: [
+      { channel_name: '인스타그램', post_format: '릴스 15초 + 사진 1장', posting_frequency: '주 3회', best_time: '평일 11시', visual_direction: ['김 나는 장면 가까이', '자연광'], copy_examples: ['12시에 줄 서지 마세요. 11시 50분에 오시면 바로 드려요.', '오늘 점심 세트 9,900원. 국, 밥, 반찬 셋.'], hashtags: ['샘플동맛집', '직장인점심', '점심세트'], content_tips: ['가격과 나오는 시간을 첫 줄에 적기', '메뉴판 사진보다 한 상 사진'] },
+      { channel_name: '카카오톡 채널', post_format: '쿠폰 메시지', posting_frequency: '주 1회', best_time: '목요일 10시 30분', visual_direction: ['쿠폰 금액이 크게 보이게'], copy_examples: ['이번 주 금요일 점심, 단체 주문 10% 할인 쿠폰이에요.'], hashtags: [], content_tips: ['한 메시지에 혜택 하나만'] },
+    ],
+    do_not_list: ['다른 가게와 직접 비교하는 표현', '확인되지 않은 건강 효과 문구', '너무 잦은 할인 알림'],
+  },
+};
+
+const $ = id => document.getElementById(id);
+const PRIORITY = { high: ['먼저 할 일', 'oe-tag--good'], medium: ['다음 할 일', ''], low: ['여유 있을 때', ''] };
+let type = 'auto', picked = 'strategy', timer;
+const real = () => (type === 'auto' ? picked : type);
+const setType = t => { type = t; document.querySelector(`#types input[value=${t}]`).checked = true; refreshAsk(); };
+
+// 왼쪽: 상담 요청
+$('types').innerHTML = Object.entries(TYPES).map(([k, t]) => `<label><input type="radio" name="type" value="${k}" ${k === 'auto' ? 'checked' : ''}><b>${t.name}</b><span class="meta">${t.eta}</span><small>${t.desc}</small></label>`).join('');
+$('examples').innerHTML = EXAMPLES.map(([q], i) => `<button type="button" class="oe-chip chip" data-i="${i}">${q}</button>`).join('');
+function refreshAsk(guess) {
+  if (guess) picked = guess;
+  const typed = $('q').value.trim();
+  $('situation').hidden = !((type === 'auto' && typed && picked === 'tactic') || type === 'tactic');
+  // 자유 입력일 때만: 의도 분류 결과를 시작 전에 보여 준다
+  $('intent').hidden = !(type === 'auto' && typed);
+  $('intent').innerHTML = `<span>이 요청은 <strong class="oe-key">${TYPES[picked].name}</strong>(으)로 진행할게요. 바꾸려면 아래에서 골라 주세요.</span>`;
+  $('eta').textContent = type === 'auto' && !typed ? '' : `${TYPES[real()].eta} 걸려요`;
+}
+$('examples').onclick = e => { const b = e.target.closest('button'); if (!b) return; const [q, t] = EXAMPLES[b.dataset.i]; $('q').value = q; refreshAsk(t); };
+$('q').oninput = () => refreshAsk(/비|날씨|축제|행사/.test($('q').value) ? 'tactic' : /인스타|콘텐츠|글|사진/.test($('q').value) ? 'content' : 'strategy');
+$('types').onchange = e => { type = e.target.value; refreshAsk(); };
+$('mode').onclick = e => e.target.closest('button') && [...$('mode').children].forEach(b => b.setAttribute('aria-pressed', b === e.target));
+
+// 오른쪽: 시작 전. 세 가지 상담을 같은 구조의 카드로
+$('services').innerHTML = ['strategy', 'tactic', 'content'].map(k => { const t = TYPES[k];
+  return `<section class="oe-card"><header class="oe-card__head"><div class="oe-card__heading"><p class="eyebrow oe-muted">${t.en}</p><h3 class="oe-card__title section-title">${t.name}</h3></div></header>
+    <div class="oe-card__body"><p class="label">${t.when}</p><ul class="jc-list body-sm">${GIVES[k].map(x => `<li>${x}</li>`).join('')}</ul>
+    <p class="meta ag-push">결과 탭: ${t.tabs.map(x => x[0]).join(' / ')} · ${t.eta}</p>
+    <button class="oe-btn oe-btn--outline label" type="button" data-pick="${k}">이 상담 고르기</button></div></section>`; }).join('');
+$('services').onclick = e => { const k = e.target.dataset.pick; if (!k) return; setType(k); $('q').focus(); };
+
+// 오른쪽: 진행 (목업: 단계마다 1.2초씩 넘긴다. 실제는 잡 상태 조회로 갱신)
+function run(k) {
+  const t = TYPES[k]; let i = 0, sec = 0;
+  $('run-title').textContent = `${t.name}${k === 'content' ? '를' : '을'} 만들고 있어요`;
+  $('run-eta').textContent = t.eta;
+  const paint = () => {
+    $('steps').innerHTML = t.steps.map(([name, what, est], n) => `<li class="oe-ranklist__item"><span class="oe-ranklist__no card-title">${n + 1}</span>
+      <div class="oe-ranklist__body"><p class="oe-ranklist__name label">${name}</p><p class="meta oe-muted">${what}</p></div>
+      <p class="oe-ranklist__figures">${n < i ? '<span class="oe-tag chip">끝남</span>' : n === i ? '<span class="oe-tag oe-tag--good chip">진행 중</span>' : `<span class="meta oe-muted">${est}</span>`}</p></li>`).join('');
+    $('meter').style.setProperty('--v', Math.min(1, (i + 0.5) / t.steps.length));
+    $('elapsed').textContent = `0:${String(sec).padStart(2, '0')}`;
+  };
+  paint();
+  return { step: () => { i++; sec += 12; paint(); return i >= t.steps.length; }, at: n => { i = n; sec = 47; paint(); } };
+}
+
+// 오른쪽: 결과 탭
+function showTab(n) {
+  const tabs = TYPES[real()].tabs;
+  $('tabs').innerHTML = tabs.map(([name], i) => `<button class="oe-tab tab" role="tab" aria-selected="${i === n}" data-n="${i}">${name}</button>`).join('');
+  document.querySelectorAll('.tabpanel').forEach(p => (p.hidden = p.id !== tabs[n][1]));
+  if (tabs[n][1] === 'p-map') drawMap();
+}
+$('tabs').onclick = e => e.target.dataset.n && showTab(+e.target.dataset.n);
+$('result').addEventListener('click', e => { const go = e.target.dataset.go; if (!go) return; const n = TYPES[real()].tabs.findIndex(t => t[1] === go); if (n >= 0) showTab(n); });
+
+function setState(s, auto) {
+  clearInterval(timer);
+  const k = real();
+  document.body.dataset.state = s;
+  [...$('states').children].forEach(b => b.setAttribute('aria-pressed', b.dataset.s === s && (!b.dataset.t || b.dataset.t === k)));
+  if (s === 'running') { const r = run(k); if (auto) timer = setInterval(() => r.step() && setState('result'), 1200); else r.at(2); }
+  if (s === 'result') {
+    $('res-title').textContent = `${TYPES[k].name} 결과`;
+    $('res-q').textContent = `요청: ${$('q').value.trim() || EXAMPLES.find(e => e[1] === k)[0]}`;
+    showTab(0);
+  }
+  if (auto || s === 'result') $('out').scrollIntoView({ block: 'nearest' });
+}
+$('states').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.t) { $('q').value = EXAMPLES.find(x => x[1] === b.dataset.t)[0]; setType(b.dataset.t); } setState(b.dataset.s); };
+$('start').onclick = () => { if (!$('q').value.trim()) { $('q').value = EXAMPLES.find(x => x[1] === real())[0]; refreshAsk(); } setState('running', true); };
+
+// 결과 내용
+$('pick-title').innerHTML = `<span class="oe-mark">점심 직장인 세트</span>로 회전율을 높여 보세요`;
+$('pick-why').textContent = `${R.selected_strategy.why} ${R.selected_strategy.expected_outcome}.`;
+$('cards').innerHTML = R.strategy_cards.map(c => {
+  const p = c.strategy_4p, [tag, cls] = PRIORITY[c.priority], [a, b, z] = c.expected_outcome;
+  return `<section class="oe-card"><header class="oe-card__head"><div class="oe-card__heading"><h3 class="oe-card__title card-title">${c.title}</h3></div><div class="oe-card__aside"><span class="oe-tag ${cls} chip">${tag}</span></div></header>
+    <div class="oe-card__body"><p class="body ag-sec">${c.positioning_concept}</p>
+    <dl class="ag-4p body-sm"><dt class="label">상품</dt><dd>${p.product}</dd><dt class="label">가격</dt><dd>${p.price}</dd><dt class="label">장소</dt><dd>${p.place}</dd><dt class="label">알리기</dt><dd>${p.promotion}</dd></dl>
+    <hr class="oe-card__divider"><div class="oe-card__subhead"><p class="label">데이터 근거</p><p class="meta">${c.data_evidence.length}가지</p></div>
+    <ul class="jc-list body-sm">${c.data_evidence.map(e => `<li>${e}</li>`).join('')}</ul>
+    <p class="oe-note body"><span>${a}<strong class="oe-key">${b}</strong>${z}</span></p></div></section>`;
+}).join('');
+const S = R.stp_output, ME = S.store_current_position;
+$('clusters').innerHTML = S.cluster_profiles.map((c, i) => `<li class="oe-ranklist__item"><span class="oe-ranklist__no card-title">${i + 1}</span>
+  <div class="oe-ranklist__body"><p class="oe-ranklist__name label">${c.cluster_name} ${c.cluster_name === ME.cluster_name ? '<span class="oe-flag oe-flag--key flag">내 가게</span>' : ''}</p><p class="meta oe-muted">${c.characteristics}</p></div>
+  <p class="oe-ranklist__figures delta"><span class="oe-ranklist__value">${c.store_count}곳</span></p></li>`).join('');
+$('map-note').innerHTML = `내 가게는 <strong class="oe-key">${ME.cluster_name}</strong>에 가장 가까워요. 가격대는 중간, 단골 성향은 높은 편이에요.`;
+$('report').innerHTML = R.final_report;
+function drawMap() {
+  // 차트 규칙: 내 가게 = 블루 채운 점, 비교(무리) = 그레이 빈 원. 이름은 직접 단다. 색 값은 tokens.css 와 같다.
+  const font = { family: getComputedStyle(document.body).fontFamily, size: 12, color: '#5f6b78' };
+  const axis = title => ({ title: { text: title, font: { size: 12 } }, gridcolor: '#f2f4f6', zerolinecolor: '#e5e8eb', showticklabels: false, range: [-3, 3] });
+  Plotly.react('map', [
+    { type: 'scatter', mode: 'markers+text', x: S.cluster_profiles.map(c => c.pc1_mean), y: S.cluster_profiles.map(c => c.pc2_mean), text: S.cluster_profiles.map(c => c.cluster_name), textposition: 'bottom center', textfont: { color: '#4e5968', size: 12 },
+      marker: { size: S.cluster_profiles.map(c => Math.sqrt(c.store_count) * 7), color: 'rgba(2,32,71,0.04)', line: { color: '#8b95a1', width: 1.5 } },
+      customdata: S.cluster_profiles.map(c => [c.characteristics, c.store_count]), hovertemplate: '<b>%{text}</b><br>%{customdata[0]}<br>%{customdata[1]}곳<extra></extra>' },
+    { type: 'scatter', mode: 'markers+text', x: [ME.pc1_score], y: [ME.pc2_score], text: ['<b>내 가게</b>'], textposition: 'middle right', textfont: { color: '#191f28', size: 13 },
+      marker: { size: 12, color: '#3182f6', line: { color: '#fff', width: 3 } }, hovertemplate: `<b>내 가게</b><br>${ME.cluster_name}에 가까움<extra></extra>` },
+  ], { height: innerWidth < 600 ? 280 : 340, margin: { l: 36, r: 12, t: 8, b: 40 }, font, showlegend: false, paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)', xaxis: axis(S.axes[0]), yaxis: axis(S.axes[1]) },
+  { responsive: true, displayModeBar: false });
+}
+$('todo').innerHTML = R.tactical.todo.map(([when, what, how]) => `<li><span class="when label">${when}</span><div><b>${what}</b>${how ? `<small>${how}</small>` : ''}</div></li>`).join('');
+const g = R.content_guide;
+$('cg-strategy').textContent = g.overall_strategy;
+$('tone').innerHTML = g.brand_tone.map(t => `<span class="oe-tag chip">${t}</span>`).join('');
+$('audience').textContent = g.target_audience;
+$('mood').innerHTML = g.mood_board.map(k => `<figure class="meta">${k}</figure>`).join('');
+const copyRow = x => `<li><span>${x}</span><button class="oe-btn oe-btn--outline oe-btn--sm label" type="button" data-copy="${x}">복사</button></li>`;
+$('channels').innerHTML = g.channels.map(c => `<section class="oe-card"><header class="oe-card__head"><div class="oe-card__heading"><h3 class="oe-card__title card-title">${c.channel_name}</h3><p class="oe-card__sub meta">사진 방향: ${c.visual_direction.join(', ')}</p></div></header>
+  <div class="oe-card__body"><div class="ag-facts"><p><span class="meta">형식</span><span class="label">${c.post_format}</span></p><p><span class="meta">올리는 횟수</span><span class="label">${c.posting_frequency}</span></p><p><span class="meta">올리기 좋은 시간</span><span class="label">${c.best_time}</span></p></div>
+  <hr class="oe-card__divider"><div class="oe-card__subhead"><p class="label">바로 쓸 수 있는 문구</p></div>
+  <ul class="jc-list ag-copy body">${c.copy_examples.map(copyRow).join('')}${c.hashtags.length ? copyRow(c.hashtags.map(h => '#' + h).join(' ')) : ''}</ul>
+  <hr class="oe-card__divider"><div class="oe-card__subhead"><p class="label">만들 때 요령</p></div>
+  <ul class="jc-list body-sm">${c.content_tips.map(t => `<li>${t}</li>`).join('')}</ul></div></section>`).join('');
+$('avoid').innerHTML = g.do_not_list.map(x => `<li>${x}</li>`).join('');
+document.addEventListener('click', e => { const b = e.target.closest('[data-copy]'); if (!b) return; navigator.clipboard?.writeText(b.dataset.copy); b.textContent = '복사됨'; setTimeout(() => (b.textContent = '복사'), 1500); });
+
+refreshAsk(); setState('idle');
+</script>
+</body>
+</html>

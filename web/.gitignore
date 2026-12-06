@@ -1,0 +1,9 @@
+node_modules
+.next
+out
+.vercel
+next-env.d.ts
+*.tsbuildinfo
+.env*
+# 사전 계산 산출물(가맹점 4,185곳, 35MB). scripts/build_dashboard_json.py 로 다시 만든다
+public/dashboard/

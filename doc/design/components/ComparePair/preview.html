@@ -1,0 +1,31 @@
+<!-- @dsCard group="Insight" height=200 subtitle="내 가게 vs 동네 평균, 차이는 인사이트로" -->
+<!doctype html>
+<html lang="ko">
+<head><meta charset="utf-8"><title>ComparePair</title></head>
+<body>
+<div class="oe" style="padding: var(--space-24) var(--space-32)">
+  <div style="max-width: 480px">
+  <section class="oe-card">
+    <header class="oe-card__head">
+      <div class="oe-card__heading"><h3 class="oe-card__title card-title">오늘 매출 비교</h3><p class="oe-card__sub meta">내 가게 vs 24곳 평균</p></div>
+    </header>
+    <div class="oe-card__body">
+      <div class="oe-compare" role="group" aria-label="오늘 매출 비교">
+        <div class="oe-compare__side">
+          <p class="oe-compare__who body-sm"><span class="oe-dot"></span>내 가게</p>
+          <p class="oe-compare__value numeral-md">220<span class="oe-unit">만원</span></p>
+          <p class="oe-compare__row delta"><span class="oe-compare__basis meta">지난주보다</span><span class="oe-delta oe-delta--up">8만원<span class="oe-sr">증가</span></span></p>
+        </div>
+        <div class="oe-compare__side">
+          <p class="oe-compare__who body-sm"><span class="oe-dot oe-dot--compare"></span>24곳 평균</p>
+          <p class="oe-compare__value numeral-md">198<span class="oe-unit">만원</span></p>
+          <p class="oe-compare__row delta"><span class="oe-compare__basis meta">지난주보다</span><span class="oe-delta oe-delta--down">12만원<span class="oe-sr">감소</span></span></p>
+        </div>
+      </div>
+      <p class="oe-note body"><span>오늘은 동네 평균보다 <strong class="oe-key">22만원 더</strong> 벌었어요.</span></p>
+    </div>
+  </section>
+  </div>
+</div>
+</body>
+</html>

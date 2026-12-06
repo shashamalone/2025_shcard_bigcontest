@@ -28,10 +28,23 @@ node_modules/
 # OS specific
 .DS_Store
 
-# data files
-data/
 *.sqlite3
 
 
 #test_output/
 test/
+# data_analysis 산출물 (원천 카드 데이터 파생물)
+data_analysis/outputs/
+
+# Claude Code 설정과 워크트리
+.claude/
+
+# 원천/가공 데이터 (용량이 크고 공개하면 안 됨). agent/data_store.py 가 없으면 DATA_BASE_URL 에서 받는다
+data_analysis/data/
+/data/
+
+# 파이썬 가상환경
+.venv/
+
+# 앱이 읽는 parquet (agent/data_store.py). 원천 카드 데이터 파생물이라 공개 저장소에 올리지 않는다
+agent/data/

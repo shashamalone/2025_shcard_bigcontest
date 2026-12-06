@@ -1,0 +1,222 @@
+/* Owner's Edit — generated from tokens.json */
+:root, [data-theme="light"] {
+  --surface-page: #f2f4f6; /* 페이지 바탕. 카드가 놓이는 연회색 면. 상단 바, 페이지 헤더, 섹션 제목은 이 위에 직접 쓴다. */
+  --canvas: #ffffff; /* 카드 면. 요약·KPI·분석 카드와 컨트롤(테두리 버튼, 필터 칩, 기간 선택)의 바탕. */
+  --surface-sunken: #f2f4f6; /* 카드 안의 연회색 면: 인사이트 영역(`oe-note`), 약한 버튼, 막대 트랙, 스켈레톤, 눌린 상태. */
+  --surface-chip: rgba(2,32,71,0.05); /* 선택 안 된 칩의 바탕. 글자는 `ink-tertiary`. */
+  --surface-inverse: #191f28; /* 작은 반전 면: 선택된 칩, '지금 확인' 태그. */
+  --on-inverse: #ffffff; /* `surface-inverse` 위의 글자. */
+  --action-secondary: #333d4b; /* 보조 CTA 바탕(`oe-btn--secondary`), 추천 액션 카드의 '다음 주에 보기' 같은 미루기 버튼. 글자는 `on-action-secondary`. */
+  --action-secondary-hover: #4e5968; /* 보조 CTA의 호버·눌림 바탕. */
+  --on-action-secondary: #ffffff; /* `action-secondary` 바탕 위 글자. 두 테마 모두 9:1 이상. */
+  --ink: #191f28; /* 제목·숫자·본문의 기본 잉크. `canvas`, `surface-page`, `surface-sunken` 위. */
+  --ink-secondary: #333d4b; /* 설명 문장, 인사이트 영역 글자, 리스트 항목 이름. */
+  --ink-tertiary: #4e5968; /* 지표 이름, 칩 라벨, 범례 글자. */
+  --muted: #5f6b78; /* 보조 글자: 비교 기준, 데이터 출처, 축 라벨, 비활성 탭. `canvas`, `surface-page`, `surface-sunken` 위 4.5:1 이상. */
+  --rule: #e5e8eb; /* 연한 구분선 — 필요할 때만: 리스트 행 사이, 카드 안 두 묶음 사이, 상단 바 아래, 테두리 버튼. */
+  --rule-strong: var(--ink); /* 활성 탭 아래 3px 막대. */
+  --field-border: #8b95a1; /* 입력창처럼 테두리만으로 경계를 알려야 하는 컨트롤. `canvas` 위 3:1 이상. */
+  --key: #3182f6; /* Primary Blue. 내 가게(차트의 내 가게 선·점, 순위 막대), 인사이트 제목 속 핵심 숫자·키워드(24px 이상), 주 CTA 바탕, 추천 액션 카드의 2px 테두리, 진행 막대. 흰 바탕 위 3.7:1이라 24px 미만 글자에는 `key-text`. */
+  --key-text: #1b64da; /* 24px 미만의 파란 글자: 본문 속 핵심 숫자·키워드(`oe-key`), 하락(`fall`), '좋은 흐름' 태그. `canvas`, `surface-page`, `surface-sunken` 위 4.5:1 이상. */
+  --key-weak: rgba(49,130,246,0.1); /* 파란 태그·플래그의 옅은 바탕. 글자는 `key-text`. */
+  --on-key: #ffffff; /* `key`·`key-hover` 바탕 위 글자(주 CTA). 스펙 값 #3182f6 위 흰 글자는 3.7:1로 14px 글자 기준(4.5:1)에 못 미친다 — 엄격한 접근성이 필요하면 바탕을 `key-hover`(5.4:1)로. */
+  --key-hover: #1b64da; /* 주 CTA의 호버·눌림 바탕. */
+  --point: #ff5252; /* 포인트 컬러. 지금 봐야 할 한 곳: 차트 주목 점, 평균과 가장 다른 요일·채널 막대, 추천 액션 카드 아이브로 점. 한 화면에 세 군데 이하. `canvas` 위 3.2:1 — 도형으로만. */
+  --point-text: #cc2f2f; /* 24px 미만의 빨간 글자: 상승(`rise`), 급상승 플래그, '살펴보세요' 태그, 추천 액션 근거 속 강조(`oe-em`), 카드 안 경고성 강조. `canvas`, `surface-page`, `surface-sunken` 위 4.5:1 이상. */
+  --point-weak: rgba(255,82,82,0.1); /* 빨간 태그·플래그의 옅은 바탕. 글자는 `point-text`. */
+  --rise: var(--point-text); /* 상승(▲) 증감. 한국식 관례대로 빨강, 항상 ▲와 함께. */
+  --fall: var(--key-text); /* 하락(▼) 증감. 한국식 관례대로 파랑, 항상 ▼와 함께. */
+  --focus-ring: #3182f6; /* 키보드 포커스 링: 2px 실선, 2px 띄움. 카드·페이지 위 모두 3:1 이상. */
+  --chart-mine: var(--key); /* 차트의 내 가게: 블루 2px 실선, 채운 점, 내 가게 막대. */
+  --chart-2: #5f6b78; /* 두 번째 시리즈(예: 지난달). 시리즈는 최대 3개. */
+  --chart-compare: #8b95a1; /* 비교 집단(동네 평균): 그레이 1.5px 점선, 빈 점, 순위 눈금. `canvas` 위 3:1 이상. */
+  --chart-grid: #f2f4f6; /* 차트 가로 격자선. 장식용. */
+  --chart-area: rgba(2,32,71,0.04); /* 차트 안 기간 강조 띠(이번 주), 순위 상위 구간. */
+  --shadow-flat: none; /* 모든 카드와 면. */
+}
+[data-theme="dark"] {
+  --surface-page: #101215;
+  --canvas: #1c1f24;
+  --surface-sunken: #272b31;
+  --surface-chip: rgba(255,255,255,0.08);
+  --surface-inverse: #f2f4f6;
+  --on-inverse: #191f28;
+  --action-secondary: #3d4a5c;
+  --action-secondary-hover: #4e5d72;
+  --on-action-secondary: #ffffff;
+  --ink: #f9fafb;
+  --ink-secondary: #d1d6db;
+  --ink-tertiary: #b0b8c1;
+  --muted: #8b95a1;
+  --rule: #30353d;
+  --rule-strong: var(--ink);
+  --field-border: #6b7684;
+  --key: #3182f6;
+  --key-text: #64a8ff;
+  --key-weak: rgba(100,168,255,0.16);
+  --on-key: #ffffff;
+  --key-hover: #1b64da;
+  --point: #ff5252;
+  --point-text: #ff6b6b;
+  --point-weak: rgba(255,107,107,0.16);
+  --rise: var(--point-text);
+  --fall: var(--key-text);
+  --focus-ring: #64a8ff;
+  --chart-mine: var(--key);
+  --chart-2: #b0b8c1;
+  --chart-compare: #6b7684;
+  --chart-grid: #2a2e35;
+  --chart-area: rgba(255,255,255,0.05);
+}
+:root {
+  --space-2: 2px; /* 숫자와 단위 사이. */
+  --space-4: 4px; /* KPI 카드 안 줄 사이, 칩 사이. */
+  --space-6: 6px; /* 증감과 기준 사이, 점과 글자 사이. */
+  --space-8: 8px; /* 같은 묶음 안 요소 사이. */
+  --space-12: 12px; /* 카드 사이 간격, 카드 안 블록 사이. */
+  --space-16: 16px; /* KPI 카드 안쪽 여백, 카드 머리와 본문 사이, 인사이트 영역 좌우. */
+  --space-20: 20px; /* 일반 카드·추천 액션 카드 안쪽 여백. */
+  --space-24: 24px; /* 섹션 사이 간격. */
+  --space-32: 32px; /* 데스크톱 페이지 좌우 여백. */
+  --radius-xs: 4px; /* 플래그, 요일 막대 윗모서리, 범례 사각형. */
+  --radius-sm: 6px; /* 태그, 스켈레톤 블록, 순위 상위 구간 띠. */
+  --radius-md: 10px; /* 버튼, 인사이트 영역, 기간 선택, 썸네일. */
+  --radius-lg: 16px; /* 모든 카드(요약, 추천 액션, KPI, 분석). */
+  --radius-full: 9999px; /* 칩, 원형 이동 버튼, 막대 끝과 트랙, 진행 막대, 점. */
+  --control-24: 24px; /* 태그 높이. */
+  --control-28: 28px; /* 칩 높이. */
+  --control-32: 32px; /* 작은 버튼, 원형 이동 버튼, 기간 선택 높이. */
+  --control-36: 36px; /* 버튼 기본 높이(주·보조 CTA). */
+  --control-40: 40px; /* 카드 아래 전폭 '더보기' 버튼. */
+  --stroke-1: 1px; /* 연한 구분선, 테두리 버튼. */
+  --stroke-2: 2px; /* 차트의 내 가게 선, 포커스 링. */
+  --stroke-3: 3px; /* 활성 탭 아래 막대. */
+  --font-sans: "Toss Product Sans", "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  --text-page-title: 700 30px/38px var(--font-sans); /* 페이지 제목(H1). 영문 아이브로 아래, 화면당 하나. */
+  --text-insight-title: 700 26px/34px var(--font-sans); /* 성과 요약 카드의 순위·핵심 인사이트 문장. 핵심 숫자·키워드만 `key`. */
+  --text-metric: 700 30px/36px var(--font-sans); /* KPI 핵심 수치. 단위는 `oe-unit`(14px). */
+  --text-section-title: 700 20px/28px var(--font-sans); /* 섹션 제목, 추천 액션 제목. */
+  --text-numeral-md: 700 22px/28px var(--font-sans); /* 비교·순위·근거 숫자. 단위는 `oe-unit`(13px). */
+  --text-card-title: 700 16px/24px var(--font-sans); /* 카드 제목 — 카드가 무엇을 보여 주는지. */
+  --text-body: 400 14px/22px var(--font-sans); /* 본문: 요약 설명, 인사이트 영역 문장, 리스트 이름. */
+  --text-body-sm: 400 13px/20px var(--font-sans); /* 보조 설명: 액션 근거, 빈 상태 설명, 범례. */
+  --text-label: 600 14px/20px var(--font-sans); /* 버튼, 지표 이름, 카드 안 소제목. */
+  --text-delta: 700 13px/18px var(--font-sans); /* 증감과 압축된 값. 증감은 `rise`/`fall`. */
+  --text-tab: 600 15px/22px var(--font-sans); /* 상단 바의 화면 탭. */
+  --text-chip: 500 13px/18px var(--font-sans); /* 칩·태그 라벨. */
+  --text-meta: 400 12px/18px var(--font-sans); /* 비교 기준, 데이터 출처, 축 라벨, KPI 동네 평균. */
+  --text-eyebrow: 700 11px/16px var(--font-sans); /* 영문 보조 레이블(WEEKLY EDIT, SALES, NEXT ACTION). 한글 제목 위나 옆에. */
+  --text-flag: 600 10px/12px var(--font-sans); /* 작은 플래그. */
+}
+.page-title {
+  font-family: var(--font-sans);
+  font-size: 30px;
+  line-height: 38px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.insight-title {
+  font-family: var(--font-sans);
+  font-size: 26px;
+  line-height: 34px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.metric {
+  font-family: var(--font-sans);
+  font-size: 30px;
+  line-height: 36px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.section-title {
+  font-family: var(--font-sans);
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.numeral-md {
+  font-family: var(--font-sans);
+  font-size: 22px;
+  line-height: 28px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.card-title {
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.body {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 22px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.body-sm {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.label {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.delta {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+.tab {
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.chip {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.meta {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.eyebrow {
+  font-family: var(--font-sans);
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+.flag {
+  font-family: var(--font-sans);
+  font-size: 10px;
+  line-height: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+@font-face {
+  font-family: "Pretendard Variable";
+  src: url("fonts/PretendardVariable.woff2") format("woff2");
+  font-weight: 45 920;
+  font-style: normal;
+  font-display: swap;
+}

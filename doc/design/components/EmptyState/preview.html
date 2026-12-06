@@ -1,0 +1,35 @@
+<!-- @dsCard group="Status" height=260 subtitle="데이터가 부족할 때와 불러올 때" -->
+<!doctype html>
+<html lang="ko">
+<head><meta charset="utf-8"><title>EmptyState</title></head>
+<body>
+<div class="oe" style="padding: var(--space-24) var(--space-32)">
+  <div class="oe-row oe-row--half">
+  <section class="oe-card">
+    <header class="oe-card__head">
+      <div class="oe-card__heading"><h3 class="oe-card__title card-title">동네 비교</h3><p class="oe-card__sub meta">최근 4주 매출 필요</p></div>
+    </header>
+    <div class="oe-card__body">
+      <div class="oe-empty">
+        <p class="oe-empty__eyebrow eyebrow">NOT ENOUGH DATA</p>
+        <p class="oe-empty__title card-title">비교하려면 2주가 더 필요해요</p>
+        <p class="oe-empty__body body-sm">동네 평균과 견주려면 4주치 매출 기록이 있어야 해요. 지금 2주치가 쌓였어요.</p>
+        <div class="oe-progress" role="progressbar" aria-valuemin="0" aria-valuemax="4" aria-valuenow="2" aria-label="쌓인 기록">
+          <span class="oe-progress__track"><span class="oe-progress__fill" style="--v: .5"></span></span>
+          <span class="oe-progress__label meta"><span>2주 / 4주</span><span>12월 21일에 열려요</span></span>
+        </div>
+        <button class="oe-btn oe-btn--outline oe-btn--sm label" type="button">지난 매출 불러오기</button>
+      </div>
+    </div>
+  </section>
+  <section class="oe-card" aria-busy="true" aria-label="불러오는 중">
+    <div class="oe-card__body oe-skeleton">
+      <span class="oe-skel oe-skel--line" style="width: 32%"></span>
+      <span class="oe-skel oe-skel--title"></span>
+      <span class="oe-skel oe-skel--chart"></span>
+    </div>
+  </section>
+  </div>
+</div>
+</body>
+</html>

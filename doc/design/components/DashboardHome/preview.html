@@ -1,0 +1,299 @@
+<!-- @dsCard group="Pages" height=1900 width=1440 page subtitle="주간 매장 리포트 — 1440×900 기준 컴팩트 대시보드" -->
+<!doctype html>
+<html lang="ko">
+<head><meta charset="utf-8"><title>DashboardHome</title></head>
+<body>
+<div class="oe">
+<div class="oe-page">
+  <div class="oe-topbar">
+    <div class="oe-topbar__store">
+      <button class="oe-chip oe-chip--filter label" type="button" aria-haspopup="listbox">브런치 카페 오월 <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    </div>
+    <nav class="oe-tabs" role="tablist" aria-label="화면">
+      <button class="oe-tab tab" role="tab" aria-selected="true">홈</button>
+      <button class="oe-tab tab" role="tab" aria-selected="false">매출</button>
+      <button class="oe-tab tab" role="tab" aria-selected="false">고객</button>
+      <button class="oe-tab tab" role="tab" aria-selected="false">상권</button>
+      <button class="oe-tab tab" role="tab" aria-selected="false">리뷰</button>
+    </nav>
+    <p class="oe-topbar__status meta"><span class="oe-flag oe-flag--key flag">실시간</span>23:40 업데이트</p>
+  </div>
+  <header class="oe-pagehead">
+    <div class="oe-pagehead__text">
+      <p class="oe-pagehead__eyebrow eyebrow">WEEKLY EDIT</p>
+      <h1 class="oe-pagehead__title page-title">주간 매장 리포트</h1>
+      <p class="oe-pagehead__desc body">이번 주 가게 성과와 동네 비교, 지금 할 일을 한 화면에 모았어요.</p>
+    </div>
+    <div class="oe-pagehead__aside">
+      <div class="oe-chips" role="tablist" aria-label="기간 단위"><button class="oe-chip chip" role="tab" aria-selected="false">오늘</button><button class="oe-chip chip" role="tab" aria-selected="true">이번 주</button><button class="oe-chip chip" role="tab" aria-selected="false">이번 달</button></div>
+      <div class="oe-period" role="group" aria-label="분석 기간">
+        <button class="oe-btn oe-btn--round" type="button" aria-label="이전 주"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <span class="oe-period__label label">12월 1일 – 7일</span>
+        <button class="oe-btn oe-btn--round" type="button" aria-label="다음 주" disabled><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      </div>
+    </div>
+  </header>
+
+  <div class="oe-group">
+    <div class="oe-row oe-row--top">
+  <section class="oe-card oe-summary" aria-label="이번 주 성과 요약">
+    <div class="oe-card__body">
+      <p class="oe-summary__label label">이번 주 성과 요약</p>
+      <h2 class="oe-summary__title insight-title">평거동 카페 24곳 중 <span class="oe-mark">4등</span>이에요</h2>
+      <p class="oe-summary__dek body">지난주보다 <strong class="oe-key">두 계단</strong> 올랐어요. 주말 브런치 주문이 늘어난 덕분이에요. 다만 화요일 점심은 아직 동네 평균보다 조용해요.</p>
+      <div class="oe-summary__foot">
+        <div class="oe-summary__tags"><span class="oe-tag oe-tag--good chip">좋은 흐름</span><span class="oe-tag oe-tag--watch chip">화요일 점심 살펴보기</span></div>
+        <p class="oe-summary__note meta">진주시 평거동 · 카페 업종 전체 24곳 · 12월 7일 23시 기준</p>
+      </div>
+    </div>
+  </section>
+  <section class="oe-action" aria-labelledby="act-title">
+    <p class="oe-action__eyebrow eyebrow">NEXT ACTION · 추천 액션</p>
+    <h2 id="act-title" class="oe-action__title section-title">화요일 점심 쿠폰을 한 번 더 보내보세요</h2>
+    <p class="oe-action__why body-sm">지난달 화요일 쿠폰은 <strong class="oe-em">18%</strong>가 쓰였어요. 동네 평균의 두 배예요. 이번 주 화요일 주문은 평균보다 <strong class="oe-em">92건 적었어요</strong>.</p>
+    <div class="oe-action__foot">
+      <div class="oe-action__evidence">
+        <p class="oe-action__stat"><span class="numeral-md">18<span class="oe-unit">%</span></span><span class="meta">지난 쿠폰 사용률 · 평균 9%</span></p>
+        <p class="oe-action__stat"><span class="numeral-md">−92<span class="oe-unit">건</span></span><span class="meta">이번 주 화요일 · 평균 대비</span></p>
+      </div>
+      <div class="oe-action__actions">
+        <button class="oe-btn oe-btn--secondary label" type="button">다음 주에 보기</button>
+        <button class="oe-btn oe-btn--primary label" type="button">쿠폰 보내기</button>
+      </div>
+    </div>
+  </section>
+    </div>
+  <div class="oe-kpis">
+    <section class="oe-kpi" aria-label="이번 주 매출">
+      <p class="oe-kpi__label label">이번 주 매출</p>
+      <p class="oe-kpi__value metric">1,540<span class="oe-unit">만원</span></p>
+      <p class="oe-kpi__delta delta"><span class="oe-kpi__basis meta">지난주보다</span><span class="oe-delta oe-delta--up">86만원<span class="oe-sr">증가</span></span></p>
+      <p class="oe-kpi__compare meta"><span class="oe-dot oe-dot--compare"></span>동네 평균 1,320만원</p>
+    </section>
+    <section class="oe-kpi" aria-label="주문">
+      <p class="oe-kpi__label label">주문</p>
+      <p class="oe-kpi__value metric">1,812<span class="oe-unit">건</span></p>
+      <p class="oe-kpi__delta delta"><span class="oe-kpi__basis meta">지난주보다</span><span class="oe-delta oe-delta--up">68건<span class="oe-sr">증가</span></span></p>
+      <p class="oe-kpi__compare meta"><span class="oe-dot oe-dot--compare"></span>동네 평균 1,560건</p>
+    </section>
+    <section class="oe-kpi" aria-label="객단가">
+      <p class="oe-kpi__label label">객단가</p>
+      <p class="oe-kpi__value metric">8,490<span class="oe-unit">원</span></p>
+      <p class="oe-kpi__delta delta"><span class="oe-kpi__basis meta">지난주보다</span><span class="oe-delta oe-delta--up">240원<span class="oe-sr">증가</span></span></p>
+      <p class="oe-kpi__compare meta"><span class="oe-dot oe-dot--compare"></span>동네 평균 9,320원</p>
+    </section>
+    <section class="oe-kpi" aria-label="다시 온 손님">
+      <p class="oe-kpi__label label">다시 온 손님</p>
+      <p class="oe-kpi__value metric">31<span class="oe-unit">%</span></p>
+      <p class="oe-kpi__delta delta"><span class="oe-kpi__basis meta">지난주보다</span><span class="oe-delta oe-delta--down">2%p<span class="oe-sr">감소</span></span></p>
+      <p class="oe-kpi__compare meta"><span class="oe-dot oe-dot--compare"></span>동네 평균 28%</p>
+    </section>
+  </div>
+  </div>
+
+  <section class="oe-group" aria-label="매출 분석">
+  <header class="oe-section-head">
+    <div class="oe-section-head__text"><p class="oe-section-head__eyebrow eyebrow">SALES</p><h2 class="oe-section-head__title section-title">매출 분석</h2></div>
+    <p class="oe-section-head__note meta">진주시 평거동 · 카페 업종 전체 24곳 · 최근 6주</p>
+  </header>
+    <div class="oe-row oe-row--detail">
+  <section class="oe-card">
+    <header class="oe-card__head">
+      <div class="oe-card__heading"><h3 class="oe-card__title card-title">객단가 추이</h3><p class="oe-card__sub meta">최근 6주</p></div>
+      <div class="oe-card__aside"><p class="oe-legend meta"><span><span class="oe-dot"></span>내 가게</span><span><i class="oe-legend__dash"></i>24곳 평균</span></p><div class="oe-chips" role="tablist" aria-label="그래프 기간"><button class="oe-chip chip" role="tab" aria-selected="true">6주</button><button class="oe-chip chip" role="tab" aria-selected="false">3개월</button><button class="oe-chip chip" role="tab" aria-selected="false">1년</button></div></div>
+    </header>
+    <div class="oe-card__body">
+      <figure class="oe-chart">
+        <div class="oe-chart__plot">
+          <svg viewBox="0 0 860 210" role="img" aria-labelledby="tc-title tc-desc">
+            <title id="tc-title">객단가 추이, 최근 6주</title>
+            <desc id="tc-desc">내 가게 객단가는 7,980원에서 8,490원으로 올랐고, 동네 평균은 9,320원이에요. 차이는 830원으로 6주 중 가장 작아요.</desc>
+            <rect class="oe-chart__band" x="636" y="8" width="88" height="162"/>
+            <line class="oe-chart__grid" x1="0" x2="724" y1="68.4" y2="68.4"/>
+            <line class="oe-chart__grid" x1="0" x2="724" y1="133.8" y2="133.8"/>
+            <text class="oe-chart__tick" x="0" y="63">9,000원</text>
+            <text class="oe-chart__tick" x="0" y="128">8,000원</text>
+            <line class="oe-chart__axis" x1="0" x2="724" y1="170" y2="170"/>
+            <line class="oe-chart__guide" x1="680" x2="680" y1="53" y2="95"/>
+            <text class="oe-chart__end-label" x="670" y="80" text-anchor="end">830원 차이</text>
+            <polyline class="oe-chart__compare" points="64,61.8 187.2,36.9 310.4,48.7 433.6,52.0 556.8,48.1 680,47.4"/>
+            <circle class="oe-chart__dot-compare" cx="64" cy="61.8" r="3"/><circle class="oe-chart__dot-compare" cx="187.2" cy="36.9" r="3"/><circle class="oe-chart__dot-compare" cx="310.4" cy="48.7" r="3"/><circle class="oe-chart__dot-compare" cx="433.6" cy="52.0" r="3"/><circle class="oe-chart__dot-compare" cx="556.8" cy="48.1" r="3"/><circle class="oe-chart__dot-compare" cx="680" cy="47.4" r="3"/>
+            <polyline class="oe-chart__mine" points="64,135.1 187.2,124.0 310.4,140.4 433.6,130.5 556.8,117.5 680,101.7"/>
+            <circle class="oe-chart__dot-mine" cx="64" cy="135.1" r="3"/><circle class="oe-chart__dot-mine" cx="187.2" cy="124.0" r="3"/><circle class="oe-chart__dot-mine" cx="310.4" cy="140.4" r="3"/><circle class="oe-chart__dot-mine" cx="433.6" cy="130.5" r="3"/><circle class="oe-chart__dot-mine" cx="556.8" cy="117.5" r="3"/>
+            <circle class="oe-chart__focus" cx="680" cy="101.7" r="6"/>
+            <text class="oe-chart__end" x="740" y="106">8,490원</text>
+            <text class="oe-chart__end-label" x="740" y="122">내 가게</text>
+            <text class="oe-chart__end oe-chart__end--compare" x="740" y="52">9,320원</text>
+            <text class="oe-chart__end-label" x="740" y="68">24곳 평균</text>
+            <text class="oe-chart__xlabel" x="64" y="194">6주 전</text><text class="oe-chart__xlabel" x="187.2" y="194">5주 전</text><text class="oe-chart__xlabel" x="310.4" y="194">4주 전</text><text class="oe-chart__xlabel" x="433.6" y="194">3주 전</text><text class="oe-chart__xlabel" x="556.8" y="194">지난주</text><text class="oe-chart__xlabel is-now" x="680" y="194">이번 주</text>
+          </svg>
+        </div>
+      </figure>
+      <p class="oe-note body"><span>내 가게 객단가는 <strong class="oe-key">3주 연속</strong> 올랐어요. 평균과의 차이는 <strong class="oe-key">830원</strong>으로 6주 중 가장 작아요.</span></p>
+    </div>
+  </section>
+  <section class="oe-card">
+    <header class="oe-card__head">
+      <div class="oe-card__heading"><h3 class="oe-card__title card-title">오늘 매출 비교</h3><p class="oe-card__sub meta">내 가게 vs 24곳 평균</p></div>
+    </header>
+    <div class="oe-card__body">
+      <div class="oe-compare" role="group" aria-label="오늘 매출 비교">
+        <div class="oe-compare__side">
+          <p class="oe-compare__who body-sm"><span class="oe-dot"></span>내 가게</p>
+          <p class="oe-compare__value numeral-md">220<span class="oe-unit">만원</span></p>
+          <p class="oe-compare__row delta"><span class="oe-compare__basis meta">지난주보다</span><span class="oe-delta oe-delta--up">8만원<span class="oe-sr">증가</span></span></p>
+        </div>
+        <div class="oe-compare__side">
+          <p class="oe-compare__who body-sm"><span class="oe-dot oe-dot--compare"></span>24곳 평균</p>
+          <p class="oe-compare__value numeral-md">198<span class="oe-unit">만원</span></p>
+          <p class="oe-compare__row delta"><span class="oe-compare__basis meta">지난주보다</span><span class="oe-delta oe-delta--down">12만원<span class="oe-sr">감소</span></span></p>
+        </div>
+      </div>
+      <p class="oe-note body"><span>오늘은 동네 평균보다 <strong class="oe-key">22만원 더</strong> 벌었어요.</span></p>
+      <hr class="oe-card__divider">
+      <div class="oe-card__subhead"><p class="label">동네 순위</p><p class="meta">평거동 카페 24곳</p></div>
+      <figure class="oe-rank" style="--n: 24; --top: 2" aria-label="평거동 카페 24곳 중 4등, 지난주 6등에서 두 계단 상승">
+        <figcaption class="oe-rank__head">
+          <span class="oe-rank__value numeral-md">4<span class="oe-unit">등</span></span>
+          <span class="oe-rank__of body-sm">/ 24곳</span>
+          <span class="oe-delta oe-delta--up delta">2계단<span class="oe-sr">상승</span></span>
+        </figcaption>
+        <div class="oe-rank__plot" aria-hidden="true">
+          <span class="oe-rank__pin meta" style="--pos: 4">내 가게</span>
+          <div class="oe-rank__track"><span class="oe-rank__band"></span><span class="oe-rank__tick"></span><span class="oe-rank__tick"></span><span class="oe-rank__tick"></span><span class="oe-rank__tick is-mine"></span><span class="oe-rank__tick"></span><span class="oe-rank__tick is-prev"></span><span class="oe-rank__tick"></span><span class="oe-rank__tick"></span><span class="oe-rank__tick"></span><span class="oe-rank__tick"></span><span class="oe-rank__tick"></span><span class="oe-rank__tick"></span><span class="oe-rank__tick"></span><span class="oe-rank__tick"></span><span class="oe-rank__tick"></span><span class="oe-rank__tick"></span><span class="oe-rank__tick"></span><span class="oe-rank__tick"></span><span class="oe-rank__tick"></span><span class="oe-rank__tick"></span><span class="oe-rank__tick"></span><span class="oe-rank__tick"></span><span class="oe-rank__tick"></span><span class="oe-rank__tick"></span></div>
+        </div>
+        <div class="oe-rank__scale meta" aria-hidden="true"><span>1등</span><span>24등</span></div>
+        <p class="oe-rank__keys meta" aria-hidden="true"><span><i class="oe-rank__key oe-rank__key--mine"></i>이번 주</span><span><i class="oe-rank__key oe-rank__key--prev"></i>지난주 6등</span><span><i class="oe-rank__key oe-rank__key--band"></i>상위 10%</span></p>
+      </figure>
+    </div>
+  </section>
+    </div>
+  </section>
+
+  <section class="oe-group" aria-label="고객 분석">
+  <header class="oe-section-head">
+    <div class="oe-section-head__text"><p class="oe-section-head__eyebrow eyebrow">CUSTOMER</p><h2 class="oe-section-head__title section-title">고객 분석</h2></div>
+    <p class="oe-section-head__note meta">결제·예약 데이터 기준 · 지난주 대비</p>
+  </header>
+    <div class="oe-row oe-row--half">
+  <section class="oe-card">
+    <header class="oe-card__head">
+      <div class="oe-card__heading"><h3 class="oe-card__title card-title">유입 채널</h3><p class="oe-card__sub meta">비중 · 지난주 대비</p></div>
+      <div class="oe-card__aside"><p class="meta oe-muted">막대는 가장 큰 채널 대비</p></div>
+    </header>
+    <div class="oe-card__body">
+      <ul class="oe-bars" aria-label="유입 채널별 비중과 지난주 대비 변화">
+          <li class="oe-bar">
+            <span class="oe-bar__label body">네이버 플레이스</span>
+            <span class="oe-bar__track" aria-hidden="true"><span class="oe-bar__fill" style="--v: 1.000"></span></span>
+            <span class="oe-bar__value label">42%</span>
+            <span class="oe-bar__delta delta"><span class="oe-delta oe-delta--flat">0%p<span class="oe-sr">변화 없음</span></span></span>
+          </li>
+          <li class="oe-bar is-focus">
+            <span class="oe-bar__label body">인스타그램 <span class="oe-flag oe-flag--point flag">급상승</span></span>
+            <span class="oe-bar__track" aria-hidden="true"><span class="oe-bar__fill" style="--v: 0.667"></span></span>
+            <span class="oe-bar__value label">28%</span>
+            <span class="oe-bar__delta delta"><span class="oe-delta oe-delta--up">9%p<span class="oe-sr">증가</span></span></span>
+          </li>
+          <li class="oe-bar">
+            <span class="oe-bar__label body">배달앱</span>
+            <span class="oe-bar__track" aria-hidden="true"><span class="oe-bar__fill" style="--v: 0.429"></span></span>
+            <span class="oe-bar__value label">18%</span>
+            <span class="oe-bar__delta delta"><span class="oe-delta oe-delta--down">5%p<span class="oe-sr">감소</span></span></span>
+          </li>
+          <li class="oe-bar">
+            <span class="oe-bar__label body">카카오맵</span>
+            <span class="oe-bar__track" aria-hidden="true"><span class="oe-bar__fill" style="--v: 0.167"></span></span>
+            <span class="oe-bar__value label">7%</span>
+            <span class="oe-bar__delta delta"><span class="oe-delta oe-delta--up">1%p<span class="oe-sr">증가</span></span></span>
+          </li>
+          <li class="oe-bar">
+            <span class="oe-bar__label body">기타</span>
+            <span class="oe-bar__track" aria-hidden="true"><span class="oe-bar__fill" style="--v: 0.119"></span></span>
+            <span class="oe-bar__value label">5%</span>
+            <span class="oe-bar__delta delta"><span class="oe-delta oe-delta--flat">0%p<span class="oe-sr">변화 없음</span></span></span>
+          </li>
+      </ul>
+      <p class="oe-note body"><span>손님 10명 중 4명은 <strong class="oe-key">네이버 플레이스</strong>에서 왔어요. 인스타그램은 지난주보다 <strong class="oe-em">9%p</strong> 늘었어요.</span></p>
+    </div>
+  </section>
+  <section class="oe-card">
+    <header class="oe-card__head">
+      <div class="oe-card__heading"><h3 class="oe-card__title card-title">요일별 주문</h3><p class="oe-card__sub meta">이번 주</p></div>
+      <div class="oe-card__aside"><p class="oe-legend meta"><span><span class="oe-dot"></span>내 가게</span><span><i class="oe-legend__dash"></i>동네 평균</span><span><span class="oe-dot oe-dot--point"></span>차이가 가장 큰 요일</span></p></div>
+    </header>
+    <div class="oe-card__body">
+      <figure class="oe-days" aria-label="요일별 주문 수. 화요일 146건, 동네 평균 238건으로 가장 큰 차이">
+        <div class="oe-days__cols" aria-hidden="true"><div class="oe-day" style="--v: 0.433; --avg: 0.500"><span class="oe-day__bar"></span><span class="oe-day__avg"></span></div><div class="oe-day is-focus" style="--v: 0.348; --avg: 0.567"><span class="oe-day__bar"></span><span class="oe-day__avg"></span></div><div class="oe-day" style="--v: 0.510; --avg: 0.536"><span class="oe-day__bar"></span><span class="oe-day__avg"></span></div><div class="oe-day" style="--v: 0.562; --avg: 0.548"><span class="oe-day__bar"></span><span class="oe-day__avg"></span></div><div class="oe-day" style="--v: 0.686; --avg: 0.657"><span class="oe-day__bar"></span><span class="oe-day__avg"></span></div><div class="oe-day" style="--v: 0.981; --avg: 0.833"><span class="oe-day__bar"></span><span class="oe-day__avg"></span></div><div class="oe-day" style="--v: 0.795; --avg: 0.757"><span class="oe-day__bar"></span><span class="oe-day__avg"></span></div></div>
+        <div class="oe-days__labels"><span class="oe-days__label"><span class="body-sm">월</span><span class="meta">182건</span></span><span class="oe-days__label is-focus"><span class="body-sm">화</span><span class="meta">146건</span></span><span class="oe-days__label"><span class="body-sm">수</span><span class="meta">214건</span></span><span class="oe-days__label"><span class="body-sm">목</span><span class="meta">236건</span></span><span class="oe-days__label"><span class="body-sm">금</span><span class="meta">288건</span></span><span class="oe-days__label"><span class="body-sm">토</span><span class="meta">412건</span></span><span class="oe-days__label"><span class="body-sm">일</span><span class="meta">334건</span></span></div>
+      </figure>
+      <p class="oe-note oe-note--attention body"><span><strong class="oe-em">화요일</strong>만 동네 평균보다 92건 적어요.</span></p>
+    </div>
+  </section>
+    </div>
+  </section>
+
+  <section class="oe-group" aria-label="메뉴 분석">
+  <header class="oe-section-head">
+    <div class="oe-section-head__text"><p class="oe-section-head__eyebrow eyebrow">MENU</p><h2 class="oe-section-head__title section-title">메뉴 분석</h2></div>
+    <p class="oe-section-head__note meta">이번 주 매출 순 · 지난주 대비</p>
+  </header>
+    <div class="oe-row oe-row--wide-left">
+  <section class="oe-card">
+    <header class="oe-card__head">
+      <div class="oe-card__heading"><h3 class="oe-card__title card-title">잘 팔린 메뉴</h3><p class="oe-card__sub meta">이번 주 매출 순 · 지난주 대비</p></div>
+    </header>
+    <div class="oe-card__body">
+      <ol class="oe-ranklist" aria-label="이번 주 잘 팔린 메뉴, 매출 순">
+        <li class="oe-ranklist__item">
+          <span class="oe-ranklist__no card-title">1</span>
+          <div class="oe-ranklist__body"><p class="oe-ranklist__cat eyebrow">BRUNCH</p><p class="oe-ranklist__name body">리코타 브런치 플레이트</p></div>
+          <p class="oe-ranklist__figures delta"><span class="oe-delta oe-delta--up">12%<span class="oe-sr">증가</span></span><span class="oe-ranklist__value">1,240,000원</span></p>
+        </li>
+        <li class="oe-ranklist__item">
+          <span class="oe-ranklist__no card-title">2</span>
+          <div class="oe-ranklist__body"><p class="oe-ranklist__cat eyebrow">COFFEE</p><p class="oe-ranklist__name body">아메리카노</p></div>
+          <p class="oe-ranklist__figures delta"><span class="oe-delta oe-delta--flat">0%<span class="oe-sr">변화 없음</span></span><span class="oe-ranklist__value">986,000원</span></p>
+        </li>
+        <li class="oe-ranklist__item">
+          <span class="oe-ranklist__no card-title">3</span>
+          <div class="oe-ranklist__body"><p class="oe-ranklist__cat eyebrow">DESSERT <span class="oe-flag oe-flag--key flag">NEW</span></p><p class="oe-ranklist__name body">바스크 치즈케이크</p></div>
+          <p class="oe-ranklist__figures delta"><span class="oe-delta oe-delta--up">28%<span class="oe-sr">증가</span></span><span class="oe-ranklist__value">642,000원</span></p>
+        </li>
+        <li class="oe-ranklist__item">
+          <span class="oe-ranklist__no card-title">4</span>
+          <div class="oe-ranklist__body"><p class="oe-ranklist__cat eyebrow">COFFEE</p><p class="oe-ranklist__name body">오월 크림 라떼</p></div>
+          <p class="oe-ranklist__figures delta"><span class="oe-delta oe-delta--down">6%<span class="oe-sr">감소</span></span><span class="oe-ranklist__value">588,000원</span></p>
+        </li>
+        <li class="oe-ranklist__item">
+          <span class="oe-ranklist__no card-title">5</span>
+          <div class="oe-ranklist__body"><p class="oe-ranklist__cat eyebrow">BRUNCH</p><p class="oe-ranklist__name body">에그 베네딕트</p></div>
+          <p class="oe-ranklist__figures delta"><span class="oe-delta oe-delta--up">3%<span class="oe-sr">증가</span></span><span class="oe-ranklist__value">512,000원</span></p>
+        </li>
+      </ol>
+      <button class="oe-btn oe-btn--more label" type="button">메뉴 전체 보기 <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 8h11M9.5 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    </div>
+  </section>
+  <section class="oe-card">
+    <header class="oe-card__head">
+      <div class="oe-card__heading"><h3 class="oe-card__title card-title">리뷰 키워드</h3><p class="oe-card__sub meta">이번 달 리뷰</p></div>
+    </header>
+    <div class="oe-card__body">
+      <div class="oe-empty">
+        <p class="oe-empty__eyebrow eyebrow">NOT ENOUGH DATA</p>
+        <p class="oe-empty__title card-title">리뷰가 30개 모이면 키워드를 정리해 드려요</p>
+        <p class="oe-empty__body body-sm">이번 달 리뷰는 12개예요. 손님이 자주 쓰는 말과 아쉬운 점을 묶어 보려면 조금 더 필요해요.</p>
+        <div class="oe-progress" role="progressbar" aria-valuemin="0" aria-valuemax="30" aria-valuenow="12" aria-label="쌓인 기록">
+          <span class="oe-progress__track"><span class="oe-progress__fill" style="--v: .4"></span></span>
+          <span class="oe-progress__label meta"><span>12 / 30개</span><span>목표 30개</span></span>
+        </div>
+        <button class="oe-btn oe-btn--outline oe-btn--sm label" type="button">리뷰 요청 보내기</button>
+      </div>
+    </div>
+  </section>
+    </div>
+  </section>
+</div>
+</div>
+</body>
+</html>

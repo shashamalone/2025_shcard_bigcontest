@@ -1,0 +1,368 @@
+{
+ "store": {
+  "id": "FCE9599321",
+  "name": "가가**",
+  "industry": "일식당",
+  "area": "성수"
+ },
+ "query": "인스타그램 콘텐츠 아이디어가 필요해",
+ "ran": "2026-12-06",
+ "model": "gemini-3.5-flash",
+ "elapsed": 31.2,
+ "result": {
+  "stp_output": {
+   "cluster_profiles": [
+    {
+     "cluster_id": "Cluster 1",
+     "cluster_name": "Cluster_Cluster 1_High_Stable",
+     "store_count": 114,
+     "pc1_mean": 0.555806616,
+     "pc2_mean": 0.124232561,
+     "characteristics": "안정적 매출, 보통 경쟁"
+    },
+    {
+     "cluster_id": "Cluster 2",
+     "cluster_name": "Cluster_Cluster 2_Low_Safe",
+     "store_count": 21,
+     "pc1_mean": -3.017235915,
+     "pc2_mean": -0.674405332,
+     "characteristics": "매출 감소, 보통 경쟁"
+    }
+   ],
+   "pc_axis_interpretation": {
+    "PC1": {
+     "axis": "PC1",
+     "interpretation": "avg_survival_months vs market_churn_rate_4w",
+     "top_features": [
+      {
+       "속성": "avg_survival_months",
+       "가중치": 0.58,
+       "설명": "평균 생존개월수"
+      },
+      {
+       "속성": "market_churn_rate_4w",
+       "가중치": 0.58,
+       "설명": "업종 이탈률(4주)"
+      },
+      {
+       "속성": "sales_volatility_4w",
+       "가중치": -0.46,
+       "설명": "4주 매출 변동성"
+      }
+     ]
+    },
+    "PC2": {
+     "axis": "PC2",
+     "interpretation": "comp_intensity vs same_industry_sales_ratio",
+     "top_features": [
+      {
+       "속성": "comp_intensity",
+       "가중치": 0.57,
+       "설명": "경쟁 강도"
+      },
+      {
+       "속성": "same_industry_sales_ratio",
+       "가중치": -0.52,
+       "설명": "동종 대비 매출 비중"
+      },
+      {
+       "속성": "risk_score",
+       "가중치": 0.47,
+       "설명": "리스크 점수"
+      }
+     ]
+    }
+   },
+   "target_cluster_id": "Cluster 1",
+   "target_cluster_name": "Cluster_Cluster 1_High_Stable",
+   "store_current_position": {
+    "store_id": "FCE9599321",
+    "store_name": "가가**",
+    "industry": "일식당",
+    "pc1_score": 0.0273583677126106,
+    "pc2_score": 0.5193429415621279,
+    "cluster_id": "Cluster 1",
+    "cluster_name": "Cluster_Cluster 1_High_Stable",
+    "competitor_count": 114
+   },
+   "white_spaces": [],
+   "recommended_white_space": {
+    "pc1_coord": -5.75825121451566,
+    "pc2_coord": 1.4255138836009333,
+    "distance_to_nearest_cluster": 2.05505502562503,
+    "opportunity_score": 1.0,
+    "reasoning": "경쟁이 적은 블루오션 영역 (그리드 기반 탐지)"
+   },
+   "nearby_competitors": [
+    {
+     "store_id": "1F514EF208",
+     "store_name": "탄스****",
+     "cluster": "Cluster_Cluster 1_High_Stable",
+     "distance": 0.17
+    },
+    {
+     "store_id": "692F6314A6",
+     "store_name": "스시***",
+     "cluster": "Cluster_Cluster 1_High_Stable",
+     "distance": 0.24
+    },
+    {
+     "store_id": "8A38507519",
+     "store_name": "키*",
+     "cluster": "Cluster_Cluster 1_High_Stable",
+     "distance": 0.27
+    },
+    {
+     "store_id": "FB0BD34001",
+     "store_name": "올*",
+     "cluster": "Cluster_Cluster 1_High_Stable",
+     "distance": 0.32
+    },
+    {
+     "store_id": "821200D58F",
+     "store_name": "후라*******",
+     "cluster": "Cluster_Cluster 1_High_Stable",
+     "distance": 0.32
+    },
+    {
+     "store_id": "4187D0B073",
+     "store_name": "뚝섬****",
+     "cluster": "Cluster_Cluster 1_High_Stable",
+     "distance": 0.32
+    },
+    {
+     "store_id": "D395BA1A40",
+     "store_name": "10**",
+     "cluster": "Cluster_Cluster 1_High_Stable",
+     "distance": 0.37
+    },
+    {
+     "store_id": "452E7CAA14",
+     "store_name": "작*",
+     "cluster": "Cluster_Cluster 1_High_Stable",
+     "distance": 0.43
+    },
+    {
+     "store_id": "9AFD0B9DFA",
+     "store_name": "와시*",
+     "cluster": "Cluster_Cluster 1_High_Stable",
+     "distance": 0.44
+    },
+    {
+     "store_id": "747664A81F",
+     "store_name": "성수**",
+     "cluster": "Cluster_Cluster 1_High_Stable",
+     "distance": 0.46
+    }
+   ],
+   "store_raw_data": {
+    "store_id": "FCE9599321",
+    "store_name": "가가**",
+    "industry": "일식당",
+    "commercial_area": "성수",
+    "monthly_sales": null,
+    "customer_count": null,
+    "avg_transaction": null,
+    "raw_features": {
+     "comp_intensity": 2.153679091,
+     "market_churn_rate_4w": -0.0311804009,
+     "customer_fit_score": 13.38417053,
+     "risk_score_xgb": 0.015735826
+    }
+   }
+  },
+  "strategy_cards": [
+   {
+    "card_id": 1,
+    "title": "인스타릴스 신규유입",
+    "positioning_concept": "20대 여성을 사로잡는 15초 비주얼, 가장 트렌디한 감성 일식 배달 맛집",
+    "strategy_4p": {
+     "product": "배달 의존도(860%)와 20대 여성 타겟 선호도를 반영한 '비주얼 일식 도시락' 3종 신규 개발",
+     "price": "우수한 가격 경쟁력을 기반으로 신규 고객 유인용 '릴스 할인 쿠폰' 적용가(18,000원 세트) 책정",
+     "place": "근업 경쟁사 10개 대비 우위를 점하기 위해 주거 상권 내 배달 앱 및 인스타그램 프로필 주문 링크 연동",
+     "promotion": "20대 여성 비중(2042.9%)을 겨냥한 **인스타그램 릴스 마케팅** (15초 릴스 트렌드 챌린지, 메뉴 조리/플레이팅 비주얼 숏폼, 릴스 시청 고객 전용 2,000원 배달 할인 쿠폰 유입)"
+    },
+    "expected_outcome": "20대 신규 유입 고객수 35% 증가, 월 배달 매출 20% 성장",
+    "priority": "High",
+    "data_evidence": [
+     "PC1: avg_survival_months vs market_churn_rate_4w",
+     "PC2: comp_intensity vs same_industry_sales_ratio",
+     "근접 경쟁자: 10개",
+     "Product: 개선 필요",
+     "Price: 프리미엄 가격 전략 가능",
+     "Place: 배달 채널 강화 (현재 860%)",
+     "Promotion: 신규 고객 유입 캠페인 (SNS 광고, 할인 쿠폰)"
+    ]
+   },
+   {
+    "card_id": 2,
+    "title": "리얼후기 감성마케팅",
+    "positioning_concept": "단골들의 솔직한 감성 후기로 입증된 우리동네 1등 프라이빗 일식",
+    "strategy_4p": {
+     "product": "높은 제품 만족도 데이터를 바탕으로 기존 인기 메뉴의 품질을 고도화하고 인스타용 감성 디저트 메뉴 추가",
+     "price": "가격 고정 전략을 유지하면서 인스타그램 스토리 태그 인증 시 사이드 메뉴(2,000원 상당) 무료 제공",
+     "place": "배달 및 포장 용기에 인스타그램 스토리 후기 참여 QR코드를 포함한 감성 스티커 부착",
+     "promotion": "기존 고객의 충성도를 활용한 **인스타그램 스토리 & UGC 콘텐츠 아이디어** ('가가** 감성 혼밥/홈파티 인증샷 리포스트', 고객 실제 후기 기반의 스토리 카드뉴스 제작)"
+    },
+    "expected_outcome": "배달 고객 재주문율 25%p 향상, 월간 인스타그램 고객 태그 게시물(UGC) 60건 이상 확보",
+    "priority": "Medium",
+    "data_evidence": [
+     "PC1: avg_survival_months vs market_churn_rate_4w",
+     "PC2: comp_intensity vs same_industry_sales_ratio",
+     "근접 경쟁자: 10개",
+     "Product: 개선 필요",
+     "Price: 프리미엄 가격 전략 가능",
+     "Place: 배달 채널 강화 (현재 860%)",
+     "Promotion: 신규 고객 유입 캠페인 (SNS 광고, 할인 쿠폰)"
+    ]
+   },
+   {
+    "card_id": 3,
+    "title": "프리미엄 객단가상승",
+    "positioning_concept": "특별한 날, 집에서 즐기는 고품격 프리미엄 홈마카세 일식",
+    "strategy_4p": {
+     "product": "고급 일식 선호 고객 및 재방문 고객을 위한 고품질 '홈마카세 2인 세트' 개발 및 고급 패키징 도입",
+     "price": "프리미엄 가격 전략 가능 인사이트를 반영하여 기존 객단가 대비 15~20% 높은 35,000원 프리미엄 라인 구성",
+     "place": "10개의 근접 경쟁사와 차별화되는 고가 배달 고객층 타깃팅 배달 채널 셋팅",
+     "promotion": "고화질 인스타그램 피드 및 캐러셀(카드뉴스) 중심 콘텐츠 아이디어 ('집에서 즐기는 오마카세 언박싱 영상', 고급 식재료 스토리텔링, 인스타그램 예약 고객 대상 고급 음료 증정)"
+    },
+    "expected_outcome": "평균 객단가 18% 상승, 매장 순이익률 12% 개선",
+    "priority": "Medium",
+    "data_evidence": [
+     "PC1: avg_survival_months vs market_churn_rate_4w",
+     "PC2: comp_intensity vs same_industry_sales_ratio",
+     "근접 경쟁자: 10개",
+     "Product: 개선 필요",
+     "Price: 프리미엄 가격 전략 가능",
+     "Place: 배달 채널 강화 (현재 860%)",
+     "Promotion: 신규 고객 유입 캠페인 (SNS 광고, 할인 쿠폰)"
+    ]
+   }
+  ],
+  "selected_strategy": {
+   "card_id": 1,
+   "title": "인스타릴스 신규유입",
+   "positioning_concept": "20대 여성을 사로잡는 15초 비주얼, 가장 트렌디한 감성 일식 배달 맛집",
+   "strategy_4p": {
+    "product": "배달 의존도(860%)와 20대 여성 타겟 선호도를 반영한 '비주얼 일식 도시락' 3종 신규 개발",
+    "price": "우수한 가격 경쟁력을 기반으로 신규 고객 유인용 '릴스 할인 쿠폰' 적용가(18,000원 세트) 책정",
+    "place": "근업 경쟁사 10개 대비 우위를 점하기 위해 주거 상권 내 배달 앱 및 인스타그램 프로필 주문 링크 연동",
+    "promotion": "20대 여성 비중(2042.9%)을 겨냥한 **인스타그램 릴스 마케팅** (15초 릴스 트렌드 챌린지, 메뉴 조리/플레이팅 비주얼 숏폼, 릴스 시청 고객 전용 2,000원 배달 할인 쿠폰 유입)"
+   },
+   "expected_outcome": "20대 신규 유입 고객수 35% 증가, 월 배달 매출 20% 성장",
+   "priority": "High",
+   "data_evidence": [
+    "PC1: avg_survival_months vs market_churn_rate_4w",
+    "PC2: comp_intensity vs same_industry_sales_ratio",
+    "근접 경쟁자: 10개",
+    "Product: 개선 필요",
+    "Price: 프리미엄 가격 전략 가능",
+    "Place: 배달 채널 강화 (현재 860%)",
+    "Promotion: 신규 고객 유입 캠페인 (SNS 광고, 할인 쿠폰)"
+   ]
+  },
+  "final_report": "# 📱 콘텐츠 생성 가이드\n\n## 🎨 무드보드\n정갈한 일식 플레이팅, 신선한 사시미 비주얼, 감성적인 무드 조명, 트렌디한 릴스 숏폼, 20대 취향저격 아늑함, 깔끔한 우드 톤 인테리어\n\n**브랜드 톤앤매너**: 트렌디한, 감성적인, 정갈한, 시각적으로 매력적인\n**타겟 고객**: 20대 여성 및 감성 맛집을 찾는 2030 트렌드 세터\n\n## 📊 채널별 전략\n\n\n### 인스타그램\n- **포스팅 형식**: 15초 릴스 (조리/플레이팅 비주얼 숏폼) + 시그니처 피드 + 참여형 스토리\n- **게시 빈도**: 주 4-5회 (릴스 주 2-3회, 스토리 매일)\n- **최적 시간**: 평일 17시 30분-18시 30분 (퇴근/저녁 배달 타임), 주말 11시 30분\n\n**시각적 방향**:\n15초 릴스: 연어/사시미 썰리는 소리와 영롱한 비주얼 숏폼, 음식 완성 컷 클로즈업 (신선도와 윤기 강조), 20대 트렌드 음원에 맞춘 템포 빠른 조리 과정 편집, 릴스 하단 쿠폰 코드 팝업 효과 연출\n\n**카피 예시**:\n1. ✨ 비주얼 미쳤다... 미각 폭발 일식당 가가 사시미 폼 어때요? 🍣 (릴스 시청 고객 전용 2,000원 배달 할인 쿠폰은 본문 확인!)\n2. 🎁 [릴스 시청자 전용 EVENT] 이 영상 보고 주문하면 배달 2,000원 즉시 할인! 쿠폰 코드 'GAGAREELS' 입력하고 오늘 저녁 일식 어때요?\n3. 오늘 하루 고생한 나에게 주는 감성 선물 🍱 가가에서 제일 반응 좋은 시그니처 메뉴, 여러분의 최애 선택은?\n\n**해시태그**:\n#일식당가가 #릴스맛집 #비주얼일식당 #20대핫플 #연어덮밥맛집 #사시미릴스 #일식릴스 #배달할인이벤트 #감성맛집 #데이트코스추천\n\n**팁**:\n• 20대 여성 유입을 위해 음원 차트 최신 트렌드 릴스 음악 적극 활용\n• 15초 이내에 강렬한 음식 조리/노란 조명 아래 플레이팅 장면 배치\n• 릴스 문구 및 첫 화면에 '2,000원 할인 쿠폰' 텍스트를 크게 노출해 전환율 극대화\n\n---\n\n### 네이버 블로그\n- **포스팅 형식**: 감성 리뷰 및 방문/배달 후기 스타일 포스팅 (1200-1500자)\n- **게시 빈도**: 주 1-2회\n- **최적 시간**: 평일 오전 10시 30분 ~ 11시 30분 (점심/저녁 검색 대비)\n\n**시각적 방향**:\n가게 입구 감성 간판 및 아늑한 인테리어 사진, 주문 메뉴 전체 한상 차림 항공샷, 메뉴별 세부 근접 촬영 및 식감 표현 짤방(GIF), 인스타그램 릴스 이벤트 참여 인증 캡처 화면\n\n**카피 예시**:\n1. [가게이름] 20대 여성이 애정하는 감성 일식당 가가 방문 후기 (인스타그램 릴스 2,000원 할인 꿀팁까지!)\n2. 비주얼과 맛 모두 잡은 일식당 '가가' 시그니처 메뉴 솔직 리뷰\n3. 오늘 저녁 배달 뭐 먹지? 인스타 릴스로 핫한 일식당 가가 배달 2천원 할인받아 먹어본 후기\n\n**해시태그**:\n#일식당가가 #20대추천맛집 #일식집후기 #분위기좋은일식당 #일식배달맛집 #사시미맛집 #인스타그램핫플 #배달할인쿠폰 #데이트맛집 #일식당추천\n\n**팁**:\n• 인스타그램 릴스 할인 이벤트 신청 방법을 상세히 캡처하여 블로그 포스팅 하단에 안내\n• 20대 여성 직장인/대학생 관점의 아기자기하고 친근한 말투 사용\n• 인스타그램과 연동하여 블로그 후기 하단에 인스타그램 계정 링크 첨부\n\n---\n\n## 🎯 전체 전략\n사용자 요청에 맞춰 20대 여성 타겟의 인스타그램 릴스를 핵심 채널로 설정하고, 15초 조리/플레이팅 비주얼 숏폼과 배달 할인 쿠폰 이벤트를 결합하여 인스타그램 유입 및 실질적 매출 전환을 도모합니다.\n\n## ⚠️ 금기 사항\n• 저렴함만 강조하는 싼티 나는 광고 문구\n• 화질이 깨지거나 조명이 어두운 릴스 영상/사진 사용\n• 할인 조건이 복잡하여 20대 타겟의 피로도를 높이는 구성\n",
+  "tactical_card": null,
+  "content_guide": {
+   "target_store": "가가",
+   "target_audience": "20대 여성 및 감성 맛집을 찾는 2030 트렌드 세터",
+   "brand_tone": "트렌디한, 감성적인, 정갈한, 시각적으로 매력적인",
+   "mood_board": [
+    "정갈한 일식 플레이팅",
+    "신선한 사시미 비주얼",
+    "감성적인 무드 조명",
+    "트렌디한 릴스 숏폼",
+    "20대 취향저격 아늑함",
+    "깔끔한 우드 톤 인테리어"
+   ],
+   "mood_board_en": [
+    "japanese food plating",
+    "fresh sashimi visual",
+    "moody lighting",
+    "trendy instagram reels",
+    "aesthetic vibes",
+    "clean wood interior"
+   ],
+   "channels": [
+    {
+     "channel_name": "인스타그램",
+     "post_format": "15초 릴스 (조리/플레이팅 비주얼 숏폼) + 시그니처 피드 + 참여형 스토리",
+     "visual_direction": [
+      "15초 릴스: 연어/사시미 썰리는 소리와 영롱한 비주얼 숏폼",
+      "음식 완성 컷 클로즈업 (신선도와 윤기 강조)",
+      "20대 트렌드 음원에 맞춘 템포 빠른 조리 과정 편집",
+      "릴스 하단 쿠폰 코드 팝업 효과 연출"
+     ],
+     "copy_examples": [
+      "✨ 비주얼 미쳤다... 미각 폭발 일식당 가가 사시미 폼 어때요? 🍣 (릴스 시청 고객 전용 2,000원 배달 할인 쿠폰은 본문 확인!)",
+      "🎁 [릴스 시청자 전용 EVENT] 이 영상 보고 주문하면 배달 2,000원 즉시 할인! 쿠폰 코드 'GAGAREELS' 입력하고 오늘 저녁 일식 어때요?",
+      "오늘 하루 고생한 나에게 주는 감성 선물 🍱 가가에서 제일 반응 좋은 시그니처 메뉴, 여러분의 최애 선택은?"
+     ],
+     "hashtags": [
+      "#일식당가가",
+      "#릴스맛집",
+      "#비주얼일식당",
+      "#20대핫플",
+      "#연어덮밥맛집",
+      "#사시미릴스",
+      "#일식릴스",
+      "#배달할인이벤트",
+      "#감성맛집",
+      "#데이트코스추천",
+      "#인스타핫플",
+      "#오늘의메뉴"
+     ],
+     "posting_frequency": "주 4-5회 (릴스 주 2-3회, 스토리 매일)",
+     "best_time": "평일 17시 30분-18시 30분 (퇴근/저녁 배달 타임), 주말 11시 30분",
+     "content_tips": [
+      "20대 여성 유입을 위해 음원 차트 최신 트렌드 릴스 음악 적극 활용",
+      "15초 이내에 강렬한 음식 조리/노란 조명 아래 플레이팅 장면 배치",
+      "릴스 문구 및 첫 화면에 '2,000원 할인 쿠폰' 텍스트를 크게 노출해 전환율 극대화",
+      "스토리 설문 기능을 활용해 '연어 vs 참치' 등 참여 유도"
+     ]
+    },
+    {
+     "channel_name": "네이버 블로그",
+     "post_format": "감성 리뷰 및 방문/배달 후기 스타일 포스팅 (1200-1500자)",
+     "visual_direction": [
+      "가게 입구 감성 간판 및 아늑한 인테리어 사진",
+      "주문 메뉴 전체 한상 차림 항공샷",
+      "메뉴별 세부 근접 촬영 및 식감 표현 짤방(GIF)",
+      "인스타그램 릴스 이벤트 참여 인증 캡처 화면"
+     ],
+     "copy_examples": [
+      "[가게이름] 20대 여성이 애정하는 감성 일식당 가가 방문 후기 (인스타그램 릴스 2,000원 할인 꿀팁까지!)",
+      "비주얼과 맛 모두 잡은 일식당 '가가' 시그니처 메뉴 솔직 리뷰",
+      "오늘 저녁 배달 뭐 먹지? 인스타 릴스로 핫한 일식당 가가 배달 2천원 할인받아 먹어본 후기"
+     ],
+     "hashtags": [
+      "#일식당가가",
+      "#20대추천맛집",
+      "#일식집후기",
+      "#분위기좋은일식당",
+      "#일식배달맛집",
+      "#사시미맛집",
+      "#인스타그램핫플",
+      "#배달할인쿠폰",
+      "#데이트맛집",
+      "#일식당추천",
+      "#가가일식당"
+     ],
+     "posting_frequency": "주 1-2회",
+     "best_time": "평일 오전 10시 30분 ~ 11시 30분 (점심/저녁 검색 대비)",
+     "content_tips": [
+      "인스타그램 릴스 할인 이벤트 신청 방법을 상세히 캡처하여 블로그 포스팅 하단에 안내",
+      "20대 여성 직장인/대학생 관점의 아기자기하고 친근한 말투 사용",
+      "인스타그램과 연동하여 블로그 후기 하단에 인스타그램 계정 링크 첨부"
+     ]
+    }
+   ],
+   "overall_strategy": "사용자 요청에 맞춰 20대 여성 타겟의 인스타그램 릴스를 핵심 채널로 설정하고, 15초 조리/플레이팅 비주얼 숏폼과 배달 할인 쿠폰 이벤트를 결합하여 인스타그램 유입 및 실질적 매출 전환을 도모합니다.",
+   "do_not_list": [
+    "저렴함만 강조하는 싼티 나는 광고 문구",
+    "화질이 깨지거나 조명이 어두운 릴스 영상/사진 사용",
+    "할인 조건이 복잡하여 20대 타겟의 피로도를 높이는 구성"
+   ]
+  }
+ }
+}
