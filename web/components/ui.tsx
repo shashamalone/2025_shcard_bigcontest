@@ -69,7 +69,7 @@ export function TopBar({ stores, active, storeId }: { stores: StoreIndex[]; acti
   const s = stores.find(x => x.id === storeId);
   return (
     <div className="oe-topbar">
-      <div className="oe-topbar__store"><span className="jc-brand card-title">장사친구</span></div>
+      <div className="oe-topbar__store"><img src="/logo-horizontal.svg" alt="장사친구" height={40} style={{ display: 'block', margin: '4px 0' }} /></div>
       <p className="jc-mine body-sm">{s && <><b>{s.name}</b><span>{s.industry} · {s.area ?? '상권 정보 없음'}</span></>}<a className="label" href="/welcome/?step=store">가게 바꾸기</a></p>
       <nav className="oe-tabs" aria-label="화면">
         <a className="oe-tab tab" href="/" aria-current={active === 'report' ? 'page' : undefined} aria-selected={active === 'report'}>가게 성적표</a>
