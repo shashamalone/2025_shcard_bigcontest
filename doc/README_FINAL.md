@@ -59,7 +59,7 @@ DATA_DIR = "/your/data/path"
 ### 3. Streamlit 앱 실행
 
 ```bash
-python -m streamlit run "agent/장사친구 서비스 소개.py"
+python -m streamlit run streamlit/app.py
 ```
 
 ---

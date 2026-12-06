@@ -1,6 +1,6 @@
 """마케팅 AI 상담의 의도 분류와 무드보드 이미지 검색.
 
-Streamlit 페이지(pages/2_🪽마케팅 AI Agent.py)와 FastAPI(api/main.py)가 같이 쓴다.
+Streamlit 페이지(streamlit/pages/2_🪽마케팅 AI Agent.py)와 FastAPI(api/main.py)가 같이 쓴다.
 키(GOOGLE_API_KEY, PEXELS_API_KEY)는 부르는 쪽이 저장소 루트 .env 를 읽어 환경변수로 넣는다.
 """
 import os

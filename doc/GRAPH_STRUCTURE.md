@@ -401,7 +401,7 @@ echo "TAVILY_API_KEY=your_tavily_key" >> .env
 ### 2. Streamlit UI 실행
 
 ```bash
-python -m streamlit run "agent/장사친구 서비스 소개.py"
+python -m streamlit run streamlit/app.py
 ```
 
 ### 3. CLI 실행
@@ -590,7 +590,7 @@ python marketing_multiagent_system_final.py
 ### Streamlit 테스트
 
 ```bash
-python -m streamlit run "agent/장사친구 서비스 소개.py"
+python -m streamlit run streamlit/app.py
 ```
 
 ---

@@ -4,7 +4,7 @@
 실행(저장소 루트): python scripts/build_dashboard_json.py [가맹점 수 제한]
 산출: web/public/dashboard/stores.json, store/<id>.json, flow/<상권>.json
 
-계산 로직은 복제하지 않는다. `agent/pages/1_📊사장님 대시보드.py` 의 create_* 를 그대로 불러
+계산 로직은 복제하지 않는다. `streamlit/pages/1_📊사장님 대시보드.py` 의 create_* 를 그대로 불러
 plotly figure 의 trace 에서 숫자만 꺼낸다. 기간은 전체 기간 고정.
 """
 import importlib.util
@@ -39,7 +39,7 @@ def _init():
     df = data_store.load("통합_제공데이터")
     df["기준년월"] = pd.to_datetime(df["기준년월"], format="ISO8601")  # load_data 와 같은 변환
     df["가맹점구분번호"] = df["가맹점구분번호"].astype(str)
-    spec = importlib.util.spec_from_file_location("dash", next((ROOT / "agent" / "pages").glob("1_*대시보드.py")))
+    spec = importlib.util.spec_from_file_location("dash", next((ROOT / "streamlit" / "pages").glob("1_*대시보드.py")))
     dash = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(dash)
     area_fix = {}

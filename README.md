@@ -286,7 +286,7 @@ print(result_2)
 
 1.  **Streamlit 실행**
     ```bash
-    python -m streamlit run "agent/장사친구 서비스 소개.py"
+    python -m streamlit run streamlit/app.py
     ```
 2.  브라우저에서 `http://localhost:8501`로 접속합니다.
 
@@ -299,7 +299,7 @@ print(result_2)
 - 디자인은 `doc/design/`(Owner's Edit) 을 따릅니다. `web/public/design/` 은 그 폴더의 `tokens.css`, `components/bundle.css`, 글꼴을 그대로 복사한 것이라 직접 고치지 않고, 원본이 바뀌면 다시 복사합니다. 화면 전용 스타일은 `web/app/globals.css`, 차트 색은 `web/lib/charts.ts` 에 있습니다.
 
 ```bash
-# 1. 수치 다시 계산 (데이터나 agent/pages/1_📊사장님 대시보드.py 의 계산식이 바뀌었을 때, 약 4분)
+# 1. 수치 다시 계산 (데이터나 streamlit/pages/1_📊사장님 대시보드.py 의 계산식이 바뀌었을 때, 약 4분)
 python scripts/build_dashboard_json.py
 
 # 2. 로컬 실행 / 정적 빌드(web/out)
@@ -344,12 +344,15 @@ python -m api.test_api
 ## 📂 파일 구조 (File Structure)
 
 ```
-/project/agent
+/project/streamlit                     # Streamlit 화면 (실행: python -m streamlit run streamlit/app.py)
 │
-├── 장사친구 서비스 소개.py              # Streamlit UI (통합)
-├── pages/
-│   ├── 1_📊사장님 대시보드.py           # 데이터 분석 대시보드
-│   └── 2_🪽마케팅 AI Agent.py          # 마케팅 전략 수립 에이전트
+├── app.py                            # 서비스 소개 (첫 화면)
+└── pages/
+    ├── 1_📊사장님 대시보드.py           # 데이터 분석 대시보드
+    └── 2_🪽마케팅 AI Agent.py          # 마케팅 전략 수립 에이전트
+
+/project/agent                        # 에이전트 코드 (화면은 streamlit/ 이 불러 씀)
+│
 ├── agents/
 │   ├── marketing_multiagent_system_final.py  # 메인 시스템 (통합)
 │   ├── situation_agent.py                # Situation Agent

@@ -10,7 +10,7 @@ import numpy as np
 import sys
 from pathlib import Path
 
-sys.path.append(str(Path(__file__).parent.parent))
+sys.path.append(str(Path(__file__).resolve().parents[2] / "agent"))  # 에이전트 코드(저장소 루트의 agent/)
 import data_store
 
 @st.cache_data(ttl=3600)  # 1시간 캐싱

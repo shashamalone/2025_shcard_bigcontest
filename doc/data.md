@@ -108,7 +108,7 @@ agent/agents/marketing_system.py
 
 | 코드·에이전트                                                | 읽는 자료 또는 입력                   | 실제 활용 방식                                                               |
 | ------------------------------------------------------ | ----------------------------- | ---------------------------------------------------------------------- |
-| `agent/pages/2_🪽마케팅 AI Agent.py`                      | 매장 세분화 서비스본                   | 매장 선택 목록을 만들고 `run_marketing_system` 호출                                |
+| `streamlit/pages/2_🪽마케팅 AI Agent.py`                      | 매장 세분화 서비스본                   | 매장 선택 목록을 만들고 `run_marketing_system` 호출                                |
 | `agent/agents/marketing_system.py::segmentation_agent` | PCA 가중치, 군집 프로파일, 매장 세분화 서비스본 | 업종별 축의 의미와 군집 특성을 구성                                                   |
 | `targeting_agent`                                      | 매장 PCA 점수·군집 ID               | 대상 매장의 현재 위치를 조회                                                       |
 | `positioning_agent`                                    | 같은 업종 매장의 PCA 좌표              | 유클리드 거리로 유사 경쟁 매장과 빈 위치 탐색. 물리적 거리 분석은 아님                              |
@@ -118,7 +118,7 @@ agent/agents/marketing_system.py
 | `agent/strategy_agent_with_4p_data.py`                 | 같은 4P 매퍼                      | 별도 enhanced 함수 구현. 현재 마케팅 화면은 marketing\_system을 호출하며 이 파일을 직접 호출하지 않음 |
 | `agent/agents/situation_agent.py`                      | 상권·기간·사용자 요청, 날씨·이벤트 도구 결과    | 외부 날씨·행사 정보를 수집. data\_raw의 날씨 영향 CSV는 읽지 않음                           |
 | `agent/agents/content_agent.py`                        | state의 4P 전략·포지셔닝·상황 정보       | 채널별 콘텐츠 가이드 생성. CSV 직접 로딩 없음                                           |
-| `agent/pages/1_📊사장님 대시보드.py`                          | 통합본·유동인구·임대료                  | 매출·고객·경쟁력·생활인구 시각화. 임대료는 로딩 이후 사용처가 확인되지 않음                            |
+| `streamlit/pages/1_📊사장님 대시보드.py`                          | 통합본·유동인구·임대료                  | 매출·고객·경쟁력·생활인구 시각화. 임대료는 로딩 이후 사용처가 확인되지 않음                            |
 | `agent/check_store_ids.py`                             | 매장 세분화 서비스본                   | ID 확인용 보조 스크립트                                                         |
 
 
@@ -639,8 +639,8 @@ DS3에는 50대·60대이상 비중도 있지만, 현재 매퍼가 대표 타깃
 - [STP 로더·시장 분석·전략 생성](../agent/agents/marketing_system.py)
 - [4P 데이터 로딩·컬럼 조회·판단 규칙](../agent/data_mapper_for_4p.py)
 - [별도 enhanced 전략 구현](../agent/strategy_agent_with_4p_data.py)
-- [대시보드 데이터 로딩·지표·생활인구 분석](../agent/pages/1_📊사장님%20대시보드.py)
-- [마케팅 화면과 주 시스템 호출](../agent/pages/2_🪽마케팅%20AI%20Agent.py)
+- [대시보드 데이터 로딩·지표·생활인구 분석](../streamlit/pages/1_📊사장님%20대시보드.py)
+- [마케팅 화면과 주 시스템 호출](../streamlit/pages/2_🪽마케팅%20AI%20Agent.py)
 - [상황 정보 수집](../agent/agents/situation_agent.py), [콘텐츠 가이드](../agent/agents/content_agent.py), [상권 좌표](../agent/agents/market_coordinates.py)
 
 작성 문체에는 humanizer의 기술 문서 원칙을 적용했다. 과장된 설명을 줄이고, 실제 코드에서 확인된 연결과 생성 이력을 확인할 수 없는 부분을 구분했다.
