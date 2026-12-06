@@ -1,5 +1,5 @@
 """
-data/*.csv → data/*.parquet 변환 (앱이 쓰는 파일만).
+data/*.csv(저장소 루트 원본) → agent/data/*.parquet 변환 (앱이 쓰는 파일만).
 실행: python scripts/csv_to_parquet.py
 생성된 parquet를 비공개 저장소(예: private HF Dataset)에 올리고 DATA_BASE_URL로 연결한다.
 """
@@ -10,8 +10,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "agent"))
 import pandas as pd  # noqa: E402
 from data_store import APP_FILES, DATA_DIR, _read_csv  # noqa: E402
 
+CSV_DIR = Path(__file__).resolve().parent.parent / "data"  # 원본 CSV
+DATA_DIR.mkdir(parents=True, exist_ok=True)
+
 for name in APP_FILES:
-    src = DATA_DIR / f"{name}.csv"
+    src = CSV_DIR / f"{name}.csv"
     if not src.exists():
         print(f"skip  {name} (csv 없음)")
         continue

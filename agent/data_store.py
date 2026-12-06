@@ -1,9 +1,9 @@
 """
 데이터 로딩 단일 진입점.
 
-우선순위: data/<name>.parquet → data/<name>.csv → 원격(DATA_BASE_URL)에서 parquet 다운로드.
-- 로컬 개발: 지금처럼 data/ 폴더에 CSV만 있어도 동작
-- 배포: DATA_BASE_URL(+선택 DATA_TOKEN)을 환경변수로 주면 최초 1회 내려받아 data/에 캐시
+우선순위: agent/data/<name>.parquet → agent/data/<name>.csv → 원격(DATA_BASE_URL)에서 parquet 다운로드.
+- 로컬 개발: agent/data/ 에 parquet(또는 CSV)를 둔다. 원본 CSV 는 저장소 루트 data/ 에 있고 scripts/csv_to_parquet.py 로 변환한다
+- 배포: DATA_BASE_URL(+선택 DATA_TOKEN)을 환경변수로 주면 최초 1회 내려받아 agent/data/에 캐시
   예) 비공개 HF Dataset: https://huggingface.co/datasets/<org>/<repo>/resolve/main
 프로세스 안에서는 lru_cache로 한 번만 읽고, 호출부에는 복사본을 돌려준다.
 """
@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pandas as pd
 
-DATA_DIR = Path(__file__).resolve().parent.parent / "data"
+DATA_DIR = Path(__file__).resolve().parent / "data"  # agent/data
 CSV_ENCODINGS = ("utf-8-sig", "cp949", "euc-kr")
 
 
@@ -22,7 +22,7 @@ def _download(name: str) -> Path:
     base = os.environ.get("DATA_BASE_URL", "").rstrip("/")
     if not base:
         raise FileNotFoundError(
-            f"{name}: data/{name}.parquet|.csv 가 없고 DATA_BASE_URL 도 설정되지 않았습니다."
+            f"{name}: agent/data/{name}.parquet|.csv 가 없고 DATA_BASE_URL 도 설정되지 않았습니다."
         )
     req = urllib.request.Request(f"{base}/{name}.parquet")
     token = os.environ.get("DATA_TOKEN")

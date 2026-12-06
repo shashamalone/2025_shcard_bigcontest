@@ -2,10 +2,7 @@
 """
 가맹점 ID 확인 스크립트
 """
-import pandas as pd
-from pathlib import Path
-
-DATA_DIR = Path(__file__).parent.parent / "data"
+import data_store  # agent/data 의 parquet (같은 폴더)
 
 def check_store_ids():
     """가맹점 ID 확인"""
@@ -14,10 +11,7 @@ def check_store_ids():
     print("=" * 80)
 
     # 데이터 로드
-    df = pd.read_csv(
-        DATA_DIR / "store_segmentation_final_re.csv",
-        encoding='utf-8-sig'
-    )
+    df = data_store.load("store_segmentation_final_re")
 
     print(f"\n✅ 총 가맹점 수: {len(df)}")
 

@@ -51,7 +51,7 @@ _sys_path_guard.path.append(str(Path(__file__).resolve().parent.parent))  # agen
 import data_store
 
 MODEL_NAME = "gemini-3.5-flash"
-DATA_DIR =os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "data")
+DATA_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data")  # agent/data (실제 로딩은 data_store)
 
 # ============================================================================
 # 1. Data Models
