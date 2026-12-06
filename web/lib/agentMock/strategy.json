@@ -1,0 +1,268 @@
+{
+ "store": {
+  "id": "FCE9599321",
+  "name": "가가**",
+  "industry": "일식당",
+  "area": "성수"
+ },
+ "query": "우리 가게 마케팅 전략을 처음부터 짜 줘",
+ "ran": "2026-12-06",
+ "model": "gemini-3.5-flash",
+ "elapsed": 41.7,
+ "result": {
+  "stp_output": {
+   "cluster_profiles": [
+    {
+     "cluster_id": "Cluster 1",
+     "cluster_name": "Cluster_Cluster 1_High_Stable",
+     "store_count": 114,
+     "pc1_mean": 0.555806616,
+     "pc2_mean": 0.124232561,
+     "characteristics": "안정적 매출, 보통 경쟁"
+    },
+    {
+     "cluster_id": "Cluster 2",
+     "cluster_name": "Cluster_Cluster 2_Low_Safe",
+     "store_count": 21,
+     "pc1_mean": -3.017235915,
+     "pc2_mean": -0.674405332,
+     "characteristics": "매출 감소, 보통 경쟁"
+    }
+   ],
+   "pc_axis_interpretation": {
+    "PC1": {
+     "axis": "PC1",
+     "interpretation": "avg_survival_months vs market_churn_rate_4w",
+     "top_features": [
+      {
+       "속성": "avg_survival_months",
+       "가중치": 0.58,
+       "설명": "평균 생존개월수"
+      },
+      {
+       "속성": "market_churn_rate_4w",
+       "가중치": 0.58,
+       "설명": "업종 이탈률(4주)"
+      },
+      {
+       "속성": "sales_volatility_4w",
+       "가중치": -0.46,
+       "설명": "4주 매출 변동성"
+      }
+     ]
+    },
+    "PC2": {
+     "axis": "PC2",
+     "interpretation": "comp_intensity vs same_industry_sales_ratio",
+     "top_features": [
+      {
+       "속성": "comp_intensity",
+       "가중치": 0.57,
+       "설명": "경쟁 강도"
+      },
+      {
+       "속성": "same_industry_sales_ratio",
+       "가중치": -0.52,
+       "설명": "동종 대비 매출 비중"
+      },
+      {
+       "속성": "risk_score",
+       "가중치": 0.47,
+       "설명": "리스크 점수"
+      }
+     ]
+    }
+   },
+   "target_cluster_id": "Cluster 1",
+   "target_cluster_name": "Cluster_Cluster 1_High_Stable",
+   "store_current_position": {
+    "store_id": "FCE9599321",
+    "store_name": "가가**",
+    "industry": "일식당",
+    "pc1_score": 0.0273583677126106,
+    "pc2_score": 0.5193429415621279,
+    "cluster_id": "Cluster 1",
+    "cluster_name": "Cluster_Cluster 1_High_Stable",
+    "competitor_count": 114
+   },
+   "white_spaces": [],
+   "recommended_white_space": {
+    "pc1_coord": -5.75825121451566,
+    "pc2_coord": 1.4255138836009333,
+    "distance_to_nearest_cluster": 2.05505502562503,
+    "opportunity_score": 1.0,
+    "reasoning": "경쟁이 적은 블루오션 영역 (그리드 기반 탐지)"
+   },
+   "nearby_competitors": [
+    {
+     "store_id": "1F514EF208",
+     "store_name": "탄스****",
+     "cluster": "Cluster_Cluster 1_High_Stable",
+     "distance": 0.17
+    },
+    {
+     "store_id": "692F6314A6",
+     "store_name": "스시***",
+     "cluster": "Cluster_Cluster 1_High_Stable",
+     "distance": 0.24
+    },
+    {
+     "store_id": "8A38507519",
+     "store_name": "키*",
+     "cluster": "Cluster_Cluster 1_High_Stable",
+     "distance": 0.27
+    },
+    {
+     "store_id": "FB0BD34001",
+     "store_name": "올*",
+     "cluster": "Cluster_Cluster 1_High_Stable",
+     "distance": 0.32
+    },
+    {
+     "store_id": "821200D58F",
+     "store_name": "후라*******",
+     "cluster": "Cluster_Cluster 1_High_Stable",
+     "distance": 0.32
+    },
+    {
+     "store_id": "4187D0B073",
+     "store_name": "뚝섬****",
+     "cluster": "Cluster_Cluster 1_High_Stable",
+     "distance": 0.32
+    },
+    {
+     "store_id": "D395BA1A40",
+     "store_name": "10**",
+     "cluster": "Cluster_Cluster 1_High_Stable",
+     "distance": 0.37
+    },
+    {
+     "store_id": "452E7CAA14",
+     "store_name": "작*",
+     "cluster": "Cluster_Cluster 1_High_Stable",
+     "distance": 0.43
+    },
+    {
+     "store_id": "9AFD0B9DFA",
+     "store_name": "와시*",
+     "cluster": "Cluster_Cluster 1_High_Stable",
+     "distance": 0.44
+    },
+    {
+     "store_id": "747664A81F",
+     "store_name": "성수**",
+     "cluster": "Cluster_Cluster 1_High_Stable",
+     "distance": 0.46
+    }
+   ],
+   "store_raw_data": {
+    "store_id": "FCE9599321",
+    "store_name": "가가**",
+    "industry": "일식당",
+    "commercial_area": "성수",
+    "monthly_sales": null,
+    "customer_count": null,
+    "avg_transaction": null,
+    "raw_features": {
+     "comp_intensity": 2.153679091,
+     "market_churn_rate_4w": -0.0311804009,
+     "customer_fit_score": 13.38417053,
+     "risk_score_xgb": 0.015735826
+    }
+   }
+  },
+  "strategy_cards": [
+   {
+    "card_id": 1,
+    "title": "20대 바이럴 폭풍성장",
+    "positioning_concept": "\"20대 여성이 먼저 찾는 비주얼과 맛을 모두 잡은 홈 프라이빗 일식\"",
+    "strategy_4p": {
+     "product": "타겟 비중이 2042.9%로 압도적인 20대 여성층의 신규 유입을 위해 '비주얼/포토존' 감성을 담은 시그니처 덮밥 2종 신규 개발 및 전용 비주얼 패키징 도입",
+     "price": "가격 경쟁력 우수성을 바탕으로 신규 유입 타겟층(여성 20대) 맞춤형 1인 갓성비 세트(13,000원) 출시 및 첫 구매 2,000원 할인 쿠폰 적용",
+     "place": "배달 채널(강도 860%)을 메인 창구로 활용하여 주거 상권 내 배달 앱 깃발 3개 추가 배치 및 포장(Take-out) 전용 동선 최적화",
+     "promotion": "추천 채널인 인스타그램 릴스·틱톡 숏폼 마케팅 월 4회 집행, '인스타 감성 리뷰 인증샷' 참여 시 사이드 메뉴 증정 프로모션 실시"
+    },
+    "expected_outcome": "신규 고객 유입량 35% 증가, 배달 매출액 25% 상승",
+    "priority": "High",
+    "data_evidence": [
+     "PC1: avg_survival_months vs market_churn_rate_4w",
+     "PC2: comp_intensity vs same_industry_sales_ratio",
+     "근접 경쟁자: 10개",
+     "Product: 개선 필요",
+     "Price: 프리미엄 가격 전략 가능",
+     "Place: 배달 채널 강화 (현재 860%)",
+     "Promotion: 신규 고객 유입 캠페인 (SNS 광고, 할인 쿠폰)"
+    ]
+   },
+   {
+    "card_id": 2,
+    "title": "주거상권 단골 락인",
+    "positioning_concept": "\"10개 근접 경쟁점 중 우리 동네 주민이 가장 신뢰하는 일상 속 고품격 일식\"",
+    "strategy_4p": {
+     "product": "기존 고객의 높은 제품 만족도 및 높은 재방문율 데이터를 활용해 메인 일식 메뉴의 퀄리티를 엄격히 유지하고, 시즌별 미니 롤 1종 무료 혜택 제공",
+     "price": "안정적인 가격 고정 전략을 유지하면서 5회/10회 재방문 시 마일리지 적립 및 무료 사이드 쿠폰을 지급하는 고객 락인(Lock-in) 가격제 운용",
+     "place": "근린 편의 중심의 주거 상권 특성을 반영하여 퇴근길 픽업 포장 고객 대상 10% 가격 할인 혜택 제공 및 배달 앱 내 '단골 혜택 탭' 전용 노출",
+     "promotion": "PC1 점수(0.03) 수준의 안정성을 기반으로 당근마켓 지역 타겟팅 광고를 집행하여 이탈을 방지하고, 기존 고객 대상 재구매 10% 감사 쿠폰 지속 발행"
+    },
+    "expected_outcome": "고객 재방문율 20%p 향상, 고객 이탈률(Churn) 15% 감소",
+    "priority": "Medium",
+    "data_evidence": [
+     "PC1: avg_survival_months vs market_churn_rate_4w",
+     "PC2: comp_intensity vs same_industry_sales_ratio",
+     "근접 경쟁자: 10개",
+     "Product: 개선 필요",
+     "Price: 프리미엄 가격 전략 가능",
+     "Place: 배달 채널 강화 (현재 860%)",
+     "Promotion: 신규 고객 유입 캠페인 (SNS 광고, 할인 쿠폰)"
+    ]
+   },
+   {
+    "card_id": 3,
+    "title": "프리미엄 객단가 극대화",
+    "positioning_concept": "\"10개 경쟁사를 압도하는 최고급 퀄리티의 한 끗 차이 프리미엄 일식\"",
+    "strategy_4p": {
+     "product": "제품 품질 우수성 데이터를 바탕으로 고급 모듬회 및 특제 사이드 메뉴로 구성된 2~3인용 '프리미엄 시그니처 일식 세트' 개발",
+     "price": "우수한 가격 경쟁력 인지도를 바탕으로 1인당 평균 결제금액을 올리는 프리미엄 가격 전략 시행(평균 객단가 15,000원에서 22,000원으로 상향 유도)",
+     "place": "860% 강도의 배달 채널 내 '프리미엄 전용 메뉴' 상단 탭을 신설하고 고급 보온·보냉 전용 포장재를 적용하여 전달력 강화",
+     "promotion": "PC2 점수 0.52(높은 경쟁 강도)에 대응하여 주변 10개 경쟁업체와 차별화되는 '프리미엄 페어링 음료/사케 할인 프로모션' 진행"
+    },
+    "expected_outcome": "평균 객단가(AOV) 25% 상승, 월 순이익률 18% 개선",
+    "priority": "Medium",
+    "data_evidence": [
+     "PC1: avg_survival_months vs market_churn_rate_4w",
+     "PC2: comp_intensity vs same_industry_sales_ratio",
+     "근접 경쟁자: 10개",
+     "Product: 개선 필요",
+     "Price: 프리미엄 가격 전략 가능",
+     "Place: 배달 채널 강화 (현재 860%)",
+     "Promotion: 신규 고객 유입 캠페인 (SNS 광고, 할인 쿠폰)"
+    ]
+   }
+  ],
+  "selected_strategy": {
+   "card_id": 1,
+   "title": "20대 바이럴 폭풍성장",
+   "positioning_concept": "\"20대 여성이 먼저 찾는 비주얼과 맛을 모두 잡은 홈 프라이빗 일식\"",
+   "strategy_4p": {
+    "product": "타겟 비중이 2042.9%로 압도적인 20대 여성층의 신규 유입을 위해 '비주얼/포토존' 감성을 담은 시그니처 덮밥 2종 신규 개발 및 전용 비주얼 패키징 도입",
+    "price": "가격 경쟁력 우수성을 바탕으로 신규 유입 타겟층(여성 20대) 맞춤형 1인 갓성비 세트(13,000원) 출시 및 첫 구매 2,000원 할인 쿠폰 적용",
+    "place": "배달 채널(강도 860%)을 메인 창구로 활용하여 주거 상권 내 배달 앱 깃발 3개 추가 배치 및 포장(Take-out) 전용 동선 최적화",
+    "promotion": "추천 채널인 인스타그램 릴스·틱톡 숏폼 마케팅 월 4회 집행, '인스타 감성 리뷰 인증샷' 참여 시 사이드 메뉴 증정 프로모션 실시"
+   },
+   "expected_outcome": "신규 고객 유입량 35% 증가, 배달 매출액 25% 상승",
+   "priority": "High",
+   "data_evidence": [
+    "PC1: avg_survival_months vs market_churn_rate_4w",
+    "PC2: comp_intensity vs same_industry_sales_ratio",
+    "근접 경쟁자: 10개",
+    "Product: 개선 필요",
+    "Price: 프리미엄 가격 전략 가능",
+    "Place: 배달 채널 강화 (현재 860%)",
+    "Promotion: 신규 고객 유입 캠페인 (SNS 광고, 할인 쿠폰)"
+   ]
+  },
+  "final_report": "# [경영진 보고서] 일식 전문점 '가가' 마케팅 종합 전략 보고서\n\n**수신**: 경영진 및 사업본부장  \n**발신**: 마케팅 전략팀  \n**일자**: 202X년 X월 X일  \n**안건**: 가맹점 '가가'의 매출 증대 및 시장 점유율 확대를 위한 데이터 기반 마케팅 4P 및 STP 전략  \n\n---\n\n## 1. Executive Summary (요약)\n\n본 보고서는 가맹점 **'가가(일식당)'**의 포지셔닝 좌표(PC1: 0.03, PC2: 0.52)와 상권 데이터를 기반으로 수립된 마케팅 종합 전략입니다. \n분석 결과, 당사는 경쟁 강도가 높으나 시장 안정성이 확보된 **'Cluster 1 (High_Stable)'** 군집에 위치하고 있으며, **20대 여성 타겟 비중이 2,042.9%로 압도적인 우위**를 점하고 있습니다. \n\n이에 따라 **배달 채널 강점(860%)**과 **비주얼 감성**을 극대화한 **\"홈 프라이빗 일식\"** 포지셔닝을 구축하고, 3개월 내 **전체 매출 35% 증대 및 신규 고객 유입 40% 증가**를 목표로 한 구체적 실행 방안을 제안합니다.\n\n---\n\n## 2. 상권 및 데이터 현황 분석\n\n```\n[ 포지셔닝 좌표 현황 ]\nPC1 (안정성 축: 생존개월 수 vs 시장 이탈률) : 0.03 (중립적 생존 안정성)\nPC2 (경쟁/점유 축: 경쟁 강도 vs 동일 업종 매출 비율) : 0.52 (고경쟁·고매출 상권)\n```\n\n1. **상권 환경**: \n   * 근접 경쟁업체가 **10개** 진입해 있어 정면 가격 경쟁보다는 **차별화된 상품성(Visual) 및 프리미엄 포지셔닝**이 필수적입니다.\n2. **채널 구조**: \n   * **배달 채널 강도가 860%**로 매우 높아, 오프라인 매장 방문 외에도 **주거 상권 타깃 배달 서비스**가 핵심 매출 동력임을 확인하였습니다.\n\n---\n\n## 3. STP 전략\n\n### (1) Segmentation (시장 세분화)\n* **주요 축**: 업종 생존 안정성(PC1) 및 경쟁 밀도·매출 집중도(PC2)\n* **시장 특성**: 4주 이탈률이 낮고 안정적인 매출이 발생하는 상권으로, 고품질 서비스 제공 시 장기 단골 확보가 용이함.\n\n### (2) Targeting (타깃 선정)\n* **타깃 군집**: **Cluster_Cluster 1_High_Stable**\n* **핵심 페르소나**: **20대 여성 (타겟 비중 2,042.9%)**\n  * *특징*: 미식 소비 성향이 강하며, SNS(인스타그램/틱톡)를 통한 배달/포장 음식의 '비주얼 경험'과 리뷰를 중시함.\n\n### (3) Positioning (포지셔닝)\n> **\"20대 여성이 먼저 찾는 비주얼과 맛을 모두 잡은 홈 프라이빗 일식\"**\n> * 단순한 일식 배달을 넘어, 집에서도 고급 일식당의 미식 경험과 감성을 누릴 수 있는 브랜드로 재정의.\n\n---\n\n## 4. 4P Strategy (세부 실행 방안)\n\n```\n+-----------------------------------------------------------------------------------+\n|                                 4P MIX EXECUTION                                  |\n+-------------------------+---------------------------------------------------------+\n| Product (상품)          | • 시그니처 덮밥 2종 출시 & 전용 비주얼 패키징 도입       |\n| Price (가격)            | • 1인 갓성비 세트(13,000원) & 첫 구매 2,000원 할인 쿠폰   |\n| Place (유통)            | • 배달 앱 깃발 3개 추가 (주거 상권) & Take-out 동선 최적화|\n| Promotion (홍보)        | • SNS 숏폼 월 4회 & 인스타 감성 리뷰 프로모션(사이드 증정)|\n+-------------------------+---------------------------------------------------------+\n```\n\n### 1) Product (상품 전략): 비주얼 강화 & 메뉴 개선\n* **실행 방안**:\n  1. **시그니처 덮밥 2종 신규 개발**: 20대 여성의 SNS 인증 욕구를 자극할 수 있는 토핑 중심의 포토제닉 덮밥(예: 아보카도 사케동, 눈꽃 치즈 가츠동 등) 개발.\n  2. **프리미엄 비주얼 패키징 도입**: 음식이 흐트러지지 않는 전용 친환경 패키지 및 브랜드 스티커·감성 카드 부착.\n* **KPI**: 메뉴 만족도 평점 **4.8 / 5.0 이상** 달성.\n\n### 2) Price (가격 전략): 진입 장벽 완화 & 프리미엄 병행\n* **실행 방안**:\n  1. **1인 갓성비 세트 출시**: 메인 덮밥 + 미니 사이드 + 음료 구성을 **13,000원**에 세팅하여 신규 타깃 유입 장벽 제거.\n  2. **첫 구매 2,000원 할인 쿠폰**: 배달 앱 내 첫 주문 고객 대상 쿠폰 발행을 통해 구매 전환율 제고.\n* **KPI**: 신규 고객 구매 전환율 **25% 상승**.\n\n### 3) Place (유통/채널 전략): 배달 채널 집중 강화\n* **실행 방안**:\n  1. **배달 앱 깃발 3개 추가배치**: 860%의 높은 배달 강도를 활용, 2km 이내 핵심 주거 상권 밀집 지역에 깃발 효율적 재배치.\n  2. **Take-out 동선 최적화**: 픽업 고객 및 배달 라이더의 대기 시간을 단축할 수 있는 매장 내 동선 및 픽업 존 정비.\n* **KPI**: 배달 주문건수 **전월 대비 40% 증가**, 평균 배달 시간 **5분 단축**.\n\n### 4) Promotion (판촉 전략): SNS 숏폼 & 리뷰 바이럴\n* **실행 방안**:\n  1. **숏폼 마케팅 (월 4회)**: 인스타그램 릴스 및 틱톡을 활용하여 덮밥의 비주얼과 조리 과정을 담은 감성 숏폼 콘텐츠 집행.\n  2. **'인스타 감성' 리뷰 인증샷 프로모션**: 사진 리뷰 작성 약속 시 비주얼 사이드 메뉴(예: 수제 고로케, 타마고야키) 무료 증정.\n* **KPI**: SNS 월간 노출수 **50,000회 이상**, 배달 앱 리뷰 참여율 **35% 달성**.\n\n---\n\n## 5. 정량적 목표 및 기대 효과\n\n| 구분 | 현재 (Base) | 목표 (3개월 후) | 신장률 / 기대효과 |\n| :--- | :--- | :--- | :--- |\n| **월 총 매출** | 100% (기준) | **135%** | **+35% 증가** |\n| **신규 고객 유입량** | - | 월 기준 **+40%** | 타깃 쿠폰 및 SNS 노출 효과 |\n| **재구매율 (4주 이내)** | - | **30% 이상** | 메뉴 만족도 및 패키징 개선 |\n| **배달 앱 평점** | - | **4.9 / 5.0** | 리뷰 프로모션 및 동선 개선 |\n\n---\n\n## 6. 추진 로드맵 (Action Plan)\n\n```\n[1개월 차: 준비 및 출시]\n- 시그니처 메뉴 2종 개발 및 패키징 제작 완료\n- 배달 앱 깃발 추가 배치 및 동선 최적화\n- 첫 구매 할인 쿠폰 셋팅\n\n[2개월 차: 집중 마케팅]\n- SNS 숏폼 콘텐츠 마케팅 집중 집행 (주 1회)\n- 인스타 감성 리뷰 프로모션 본격 운영\n- 주간 단위 배달 데이터/매출 피드백 반영\n\n[3개월 차: 최적화 및 안정화]\n- 고객 데이터 기반 재구매 리타겟팅 마케팅\n- 메뉴 포트폴리오 미세 조정 및 수익성 분석 (ROI 검증)\n```\n\n---\n\n## 7. 결론 및 제언\n\n가맹점 **'가가'**는 높은 배달 수요와 확실한 20대 여성 타깃층을 보유하고 있어, 이번 **Visual & Package 중심의 4P 전략**이 실행될 경우 빠른 매출 반등이 확실시됩니다. \n\n경쟁업체 10개 대비 확실한 우위를 점하기 위해 **초기 SNS 홍보 예산 및 배달 앱 깃발 확장 비용에 대한 승인**을 요청드립니다.",
+  "tactical_card": null,
+  "content_guide": null
+ }
+}

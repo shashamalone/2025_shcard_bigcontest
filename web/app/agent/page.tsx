@@ -5,21 +5,20 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import Chart from '../../components/Chart';
 import { Card, Empty, Key, Md, Note, SectionHead, TopBar, plain } from '../../components/ui';
 import { AGENT_API, classify, getImage, getJob, startRun, type Result, type RunInput, type StrategyCard, type TaskKey } from '../../lib/agent';
-import { MOCK } from '../../lib/agentMock';
+import { MOCKS } from '../../lib/agentMock';
 import type { Fig } from '../../lib/charts';
 import { getJSON, type StoreIndex } from '../../lib/data';
 import { goWelcome, myStore } from '../../lib/store';
 
 type Kind = 'auto' | TaskKey;
-// 보기: 결과 버전(저장해 둔 실제 결과 예시, 직접 실행도 여기서) / 목업 버전(가짜 값). 결과가 어디서 왔는지는 Source 로 꼬리표를 단다.
+// 보기: 결과 버전(지금 에이전트를 직접 실행) / 목업 버전(체험용 가게로 미리 실행해 둔 실제 결과, lib/agentMock). 결과가 어디서 왔는지는 Source 로 꼬리표를 단다.
 type View = 'result' | 'mockup';
-type Source = 'sample' | 'mock' | 'live';
+type Source = 'mock' | 'live';
 const VIEWS: [View, string, string][] = [
   ['result', '결과 버전', '실제 상담 결과를 실제로 출력한 예시를 보여줘요.\n전체 AI 상담 실제 결과물 출력은 10분 정도 소요돼요.'],
   ['mockup', '목업 버전', '미리 실제 분석 결과를 화면에 보여주는 버전이에요. \n 실제 Agent 실행 시 이렇게 결과가 나와요.'],
 ];
-const SOURCE: Record<Source, string> = { sample: '예시', mock: '목업', live: '방금 실행' };
-const TASK_KEYS: TaskKey[] = ['strategy', 'tactic', 'content'];
+const SOURCE: Record<Source, string> = { mock: '미리 실행한 결과', live: '방금 실행' };
 const TYPES: Record<TaskKey, { name: string; en: string; desc: string; eta: string; etaSec: number; when: string; gives: string[]; tabs: [string, Panel][]; steps: [string, string][] }> = {
   strategy: { name: '종합 전략', en: 'STRATEGY', desc: '시장 분석부터 전략 3가지와 보고서까지', eta: '1분 ~ 1분 30초', etaSec: 90, when: '가게 방향을 처음부터 잡고 싶을 때',
     gives: ['데이터 근거가 붙은 전략 카드 3장과 추천 1개', '비슷한 가게들 속 우리 가게 위치', '실행 계획이 담긴 보고서'],
@@ -69,24 +68,19 @@ export default function AgentPage() {
   const [tab, setTab] = useState(0);
   const jobRef = useRef<string | null>(null);
 
-  // 보기 전환. shortcut: 예시 결과가 아직 없어 목업을 먼저 연다, public/agent-sample/ 에 JSON 을 넣으면 기본값을 'result' 로 바꾼다
+  // 보기 전환. 처음에는 기다림 없는 목업 버전을 연다
   const [view, setView] = useState<View>('mockup');
   const [source, setSource] = useState<Source>('mock');
-  const [samples, setSamples] = useState<Partial<Record<TaskKey, Result>>>({});
-  useEffect(() => {
-    if (new URLSearchParams(location.search).get('view') === 'result') setView('result');
-    // 저장해 둔 실제 결과: public/agent-sample/{strategy,tactic,content}.json. 없는 종류는 버튼이 꺼진다
-    TASK_KEYS.forEach(k => fetch(`/agent-sample/${k}.json`).then(r => (r.ok ? r.json() : null)).then(j => j && setSamples(s => ({ ...s, [k]: j }))).catch(() => {}));
-  }, []);
+  useEffect(() => { if (new URLSearchParams(location.search).get('view') === 'result') setView('result'); }, []);
   function pickView(v: View) {
     if (v === view) return;
     setView(v); setError('');
     if (state === 'result') setState('idle'); // 진행 중인 실제 상담은 그대로 둔다
   }
-  function showSaved(src: 'sample' | 'mock') {
-    const r = src === 'mock' ? MOCK : samples[task];
-    if (!r) return;
-    setError(''); setSource(src); setRunTask(task); setRunQ(typed || TYPES[task].name); setResult(r); setTab(0); setState('result');
+  // 목업: 고른 상담 종류의 미리 실행한 결과. 요청 문구는 실제로 보낸 것을 보여 준다(입력한 글과 무관)
+  function showMock() {
+    const m = MOCKS[task];
+    setError(''); setSource('mock'); setRunTask(task); setRunQ(`${m.query} · ${m.store.name} · ${m.ran} 실행`); setResult(m.result); setTab(0); setState('result');
   }
   const qRef = useRef<HTMLTextAreaElement>(null);
 
@@ -198,18 +192,13 @@ export default function AgentPage() {
               </fieldset>
             )}
             {view === 'mockup' ? (
-              <button className="oe-btn oe-btn--primary label ag-start" type="button" onClick={() => showSaved('mock')} disabled={state === 'running'}>목업 결과 보기</button>
+              <button className="oe-btn oe-btn--primary label ag-start" type="button" onClick={showMock} disabled={state === 'running'}>미리 실행한 결과 보기</button>
             ) : (
-              <>
-                <button className="oe-btn oe-btn--primary label ag-start" type="button" onClick={() => showSaved('sample')} disabled={!samples[task] || state === 'running'}>
-                  {samples[task] ? '예시 결과 보기' : '예시 결과를 준비하고 있어요'}
-                </button>
-                <button className="oe-btn oe-btn--outline label ag-start" type="button" onClick={begin} disabled={!AGENT_API || !id || state === 'running'}>
-                  {state === 'running' ? '상담하고 있어요' : AGENT_API ? '직접 상담 시작' : '직접 상담 시작 (서버 준비 중)'}
-                </button>
-              </>
+              <button className="oe-btn oe-btn--primary label ag-start" type="button" onClick={begin} disabled={!AGENT_API || !id || state === 'running'}>
+                {state === 'running' ? '상담하고 있어요' : AGENT_API ? '직접 상담 시작' : '직접 상담 시작 (서버 준비 중)'}
+              </button>
             )}
-            <p className="meta ag-eta" role="status">{error ? <span className="ag-err">{error}</span> : view === 'mockup' ? '가짜 값으로 바로 보여 드려요' : `${TYPES[task].name} 기준 · 직접 상담은 시간이 걸려요`}</p>
+            <p className="meta ag-eta" role="status">{error ? <span className="ag-err">{error}</span> : view === 'mockup' ? `${TYPES[task].name} · ${MOCKS[task].store.name} 가게로 미리 실행한 실제 결과예요` : `${TYPES[task].name} 기준 · 직접 상담은 시간이 걸려요`}</p>
           </div>
         </section>
 
