@@ -7,14 +7,13 @@
 - 버그는 공유 코드에서 원인을 한 번 고친다. 고치기 전에 호출부를 grep 한다.
 - 새로 넣는 비자명한 로직에는 작은 테스트나 assert 하나를 남긴다.
 - 한계가 있는 지름길에는 `# shortcut: <한계>, <언제 고칠지>` 주석을 단다.
-- 줄이면 안 되는 것: 입력 검증, 데이터 손실을 막는 에러 처리, API 키 보안(`agent/.env`는 커밋 금지).
+- 줄이면 안 되는 것: 입력 검증, 데이터 손실을 막는 에러 처리, API 키 보안(루트 `.env`는 커밋 금지).
 - 답변 끝에는 생략한 것과 확인하지 않은 것을 한두 줄로 적는다.
 
 ## 실행
 
 ```bash
 pip install -r requirements.txt
-streamlit run agent/app.py  # 저장소 루트에서 실행
 ```
 
 구조도: `output/architecture/agent_architecture.{puml,pptx}`
