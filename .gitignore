@@ -40,4 +40,8 @@ data_analysis/outputs/
 .claude/
 
 # 원천/가공 데이터 (용량이 크고 공개하면 안 됨). agent/data_store.py 가 없으면 DATA_BASE_URL 에서 받는다
+data_analysis/data/
 /data/
+
+# 파이썬 가상환경
+.venv/
