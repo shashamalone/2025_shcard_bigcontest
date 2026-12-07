@@ -25,7 +25,7 @@ def classify_user_intent(user_input: str) -> IntentClassification:
     try:
         from llm import invoke_structured  # langchain 이 없거나 호출이 실패하면 아래 규칙 분류로 폴백
 
-        return invoke_structured(IntentClassification, render("intent_classify", user_input=user_input), temperature=0.0)
+        return invoke_structured(IntentClassification, render("intent_classify", user_input=user_input), role="intent", temperature=0.0)
 
     except Exception as e:
         print(f"⚠️ LLM 분류 실패: {e}, 룰 베이스 사용")
