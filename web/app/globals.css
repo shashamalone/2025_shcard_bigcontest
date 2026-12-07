@@ -131,7 +131,8 @@ a { color: var(--key-text); }
 .ag-view button[aria-pressed="true"] { background: var(--canvas); color: var(--ink); }
 .ag-tip { position: absolute; z-index: 6; right: 0; top: calc(100% + var(--space-8)); width: min(300px, calc(100vw - var(--space-32))); padding: var(--space-8) var(--space-12);
   background: var(--ink); color: var(--canvas); border-radius: var(--radius-md); text-align: left; visibility: hidden; opacity: 0; transition: opacity .12s; pointer-events: none; }
-.ag-view__item:hover .ag-tip, .ag-view__item:focus-within .ag-tip { visibility: visible; opacity: 1; }
+/* 클릭으로 생긴 포커스는 안내를 붙잡지 않는다(마우스를 떼면 바로 사라짐). 키보드 포커스에서만 띄운다 */
+.ag-view__item:hover .ag-tip, .ag-view button:focus-visible + .ag-tip { visibility: visible; opacity: 1; }
 .ag-ask .ag-start + .ag-start { margin-top: calc(var(--space-4) * -1); }
 @media (max-width: 900px) {
   .ag-row, .ag-3, .ag-facts { grid-template-columns: minmax(0, 1fr); }
