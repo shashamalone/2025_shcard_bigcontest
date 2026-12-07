@@ -59,6 +59,35 @@ DF_COLUMNS = [
     'risk_score_xgb'            # 리스크 점수
 ]
 
+MISSING = -999999.9  # 원본 데이터의 결측 표시값
+
+
+def _latest_row(df: pd.DataFrame, store_id: str) -> Optional[pd.Series]:
+    """가맹점의 최신 월 행.
+
+    원본의 비율·비중 컬럼은 0~100 척도라서 0~1로 바꾼다 (아래 임계값과 `:.1%` 표기가 0~1 기준).
+    결측 표시값(-999999.9)은 NaN으로 둔다. 행은 기준년월 순서가 아니므로 정렬해서 마지막을 쓴다.
+    """
+    if df.empty:
+        return None
+    rows = df[df['가맹점구분번호'] == store_id]
+    if rows.empty:
+        return None
+    if '기준년월' in rows.columns:
+        rows = rows.sort_values('기준년월')
+    row = rows.iloc[-1].astype(object)
+    for col in row.index:
+        if '비율' in col or '비중' in col:
+            value = pd.to_numeric(row[col], errors='coerce')
+            row[col] = float('nan') if pd.isna(value) or value == MISSING else value / 100
+    return row
+
+
+def _pct(value, digits: int = 1) -> str:
+    """0~1 비율을 퍼센트 문자열로. 결측이면 '데이터 없음'."""
+    return "데이터 없음" if pd.isna(value) else f"{value:.{digits}%}"
+
+
 # ============================================================================
 # 2. 데이터 로더
 # ============================================================================
@@ -112,6 +141,13 @@ class DataMapperFor4P:
     def __init__(self, loader: DataLoaderFor4P):
         self.loader = loader
 
+    def _top_pct(self, column: str, value) -> float:
+        """전체 가맹점 중 상위 몇 %인지 (값이 클수록 상위).
+
+        판정 기준을 고정 숫자로 두면 실제 분포와 어긋난다 (변동성 중앙값 0.017에 기준 0.3 → 전원 "안정").
+        """
+        return float((self.loader.df_final[column].dropna() >= value).mean() * 100)
+
     def get_product_data(self, store_id: str) -> Dict:
         """🎨 Product 전략 데이터"""
         product_data = {
@@ -120,40 +156,37 @@ class DataMapperFor4P:
         }
 
         # DS2: 매출/운영 데이터
-        if not self.loader.ds2.empty:
-            ds2_row = self.loader.ds2[self.loader.ds2['가맹점구분번호'] == store_id]
-            if not ds2_row.empty:
-                row = ds2_row.iloc[-1]  # 최신 데이터
-                product_data["data_sources"].append({
-                    "source": "가맹점 운영 데이터",
-                    "metrics": {
-                        "배달_매출_비율": f"{row.get('배달매출금액 비율', 0):.1%}",
-                        "객단가_구간": row.get('객단가 구간', 'N/A'),
-                        "취소율": row.get('취소율 구간', 'N/A'),
-                        "매출건수_구간": row.get('매출건수 구간', 'N/A')
-                    },
-                    "insights": {
-                        "배달_의존도": "높음" if row.get('배달매출금액 비율', 0) > 0.5 else "중간" if row.get('배달매출금액 비율', 0) > 0.3 else "낮음",
-                        "제품_만족도_추정": "양호" if row.get('취소율 구간', '') in ['매우 낮음', '낮음'] else "개선 필요"
-                    }
-                })
+        row = _latest_row(self.loader.ds2, store_id)
+        if row is not None:
+            delivery = row.get('배달매출금액 비율')
+            product_data["data_sources"].append({
+                "source": "가맹점 운영 데이터",
+                "metrics": {
+                    "배달_매출_비율": _pct(delivery),
+                    "객단가_구간": row.get('객단가 구간', 'N/A'),
+                    # 취소율 구간은 방향(1구간이 높은 취소율인지)이 명세에서 확인되지 않아 판정 없이 원값만 넘긴다
+                    "취소율_구간": row.get('취소율 구간', 'N/A'),
+                    "매출건수_구간": row.get('매출건수 구간', 'N/A')
+                },
+                "insights": {
+                    "배달_의존도": "배달 매출 기록 없음" if pd.isna(delivery) else "높음" if delivery > 0.5 else "중간" if delivery > 0.3 else "낮음"
+                }
+            })
 
         # DS3: 고객 재방문율
-        if not self.loader.ds3.empty:
-            ds3_row = self.loader.ds3[self.loader.ds3['가맹점구분번호'] == store_id]
-            if not ds3_row.empty:
-                row = ds3_row.iloc[-1]
-                revisit = row.get('재방문 고객 비중', 0)
-                product_data["data_sources"].append({
-                    "source": "고객 충성도 데이터",
-                    "metrics": {
-                        "재방문율": f"{revisit:.1%}"
-                    },
-                    "insights": {
-                        "제품_만족도": "높음" if revisit > 0.3 else "중간" if revisit > 0.2 else "낮음",
-                        "전략_방향": "재방문율이 높으므로 제품 품질 유지 및 메뉴 다양화" if revisit > 0.3 else "재방문율 개선 필요"
-                    }
-                })
+        row = _latest_row(self.loader.ds3, store_id)
+        if row is not None and not pd.isna(row.get('재방문 고객 비중')):
+            revisit = row['재방문 고객 비중']
+            product_data["data_sources"].append({
+                "source": "고객 충성도 데이터",
+                "metrics": {
+                    "재방문율": _pct(revisit)
+                },
+                "insights": {
+                    "제품_만족도": "높음" if revisit > 0.3 else "중간" if revisit > 0.2 else "낮음",
+                    "전략_방향": "재방문율이 높으므로 제품 품질 유지 및 메뉴 다양화" if revisit > 0.3 else "재방문율 개선 필요"
+                }
+            })
 
         return product_data
 
@@ -165,44 +198,44 @@ class DataMapperFor4P:
         }
 
         # DS2: 객단가 및 업종 대비 매출
-        if not self.loader.ds2.empty:
-            ds2_row = self.loader.ds2[self.loader.ds2['가맹점구분번호'] == store_id]
-            if not ds2_row.empty:
-                row = ds2_row.iloc[-1]
-                same_industry_ratio = row.get('동일 업종 매출금액 비율', 1.0)
+        row = _latest_row(self.loader.ds2, store_id)
+        if row is not None and not pd.isna(row.get('동일 업종 매출금액 비율')):
+            same_industry_ratio = row['동일 업종 매출금액 비율']  # 1.0 = 업종 평균
 
-                price_data["data_sources"].append({
-                    "source": "가격 경쟁력 데이터",
-                    "metrics": {
-                        "객단가_구간": row.get('객단가 구간', 'N/A'),
-                        "업종_대비_매출_비율": f"{same_industry_ratio:.2f}",
-                        "업종_내_매출_순위": f"상위 {row.get('동일 업종 내 매출 순위 비율', 0):.1%}",
-                        "상권_내_매출_순위": f"상위 {row.get('동일 상권 내 매출 순위 비율', 0):.1%}"
-                    },
-                    "insights": {
-                        "가격_경쟁력": "우수" if same_industry_ratio >= 1.0 else "보통" if same_industry_ratio >= 0.8 else "개선 필요",
-                        "전략_방향": "프리미엄 가격 전략 가능" if same_industry_ratio >= 1.2 else "적정 가격 유지" if same_industry_ratio >= 0.9 else "가격 경쟁력 강화 필요"
-                    }
-                })
+            price_data["data_sources"].append({
+                "source": "가격 경쟁력 데이터",
+                "metrics": {
+                    "객단가_구간": row.get('객단가 구간', 'N/A'),
+                    "업종_평균_대비_매출": f"{same_industry_ratio:.0%} (100% = 업종 평균)",
+                    "업종_내_매출_순위": f"상위 {_pct(row.get('동일 업종 내 매출 순위 비율'))}",
+                    "상권_내_매출_순위": f"상위 {_pct(row.get('동일 상권 내 매출 순위 비율'))}"
+                },
+                "insights": {
+                    "가격_경쟁력": "우수" if same_industry_ratio >= 1.0 else "보통" if same_industry_ratio >= 0.8 else "개선 필요",
+                    "전략_방향": "프리미엄 가격 전략 가능" if same_industry_ratio >= 1.2 else "적정 가격 유지" if same_industry_ratio >= 0.9 else "가격 경쟁력 강화 필요"
+                }
+            })
 
         # DF: 리스크 및 안정성
         if not self.loader.df_final.empty:
             df_row = self.loader.df_final[self.loader.df_final['가맹점구분번호'] == store_id]
             if not df_row.empty:
                 row = df_row.iloc[0]
-                sales_volatility = row.get('sales_volatility_4w', 0)
+                sales_volatility = row.get('sales_volatility_4w')
 
-                price_data["data_sources"].append({
-                    "source": "가격 안정성 데이터",
-                    "metrics": {
-                        "매출_변동성": f"{sales_volatility:.2f}",
-                        "매출_증감률": f"{row.get('Δsales_4w', 0):.1%}"
-                    },
-                    "insights": {
-                        "가격_안정성": "안정" if sales_volatility < 0.5 else "변동 있음",
-                        "전략_방향": "가격 고정 전략" if sales_volatility < 0.3 else "유연한 가격 전략 (할인/프로모션)"
-                    }
-                })
+                if not pd.isna(sales_volatility):
+                    top = self._top_pct('sales_volatility_4w', sales_volatility)
+                    price_data["data_sources"].append({
+                        "source": "가격 안정성 데이터",
+                        "metrics": {
+                            "매출_변동성": f"{sales_volatility:.3f} (전체 가맹점 중 상위 {top:.0f}%)",
+                            "매출_증감률": f"{row.get('Δsales_4w', 0):.1%}"
+                        },
+                        "insights": {
+                            "가격_안정성": "변동 큼" if top <= 10 else "보통" if top <= 50 else "안정",
+                            "전략_방향": "유연한 가격 전략 (할인/프로모션)" if top <= 25 else "가격 고정 전략"
+                        }
+                    })
 
         return price_data
 
@@ -214,17 +247,22 @@ class DataMapperFor4P:
         }
 
         # DS2: 배달 매출 비중
-        if not self.loader.ds2.empty:
-            ds2_row = self.loader.ds2[self.loader.ds2['가맹점구분번호'] == store_id]
-            if not ds2_row.empty:
-                row = ds2_row.iloc[-1]
-                delivery_ratio = row.get('배달매출금액 비율', 0)
+        row = _latest_row(self.loader.ds2, store_id)
+        if row is not None:
+            delivery_ratio = row.get('배달매출금액 비율')
 
+            if pd.isna(delivery_ratio):
+                place_data["data_sources"].append({
+                    "source": "채널 분포 데이터",
+                    "metrics": {"배달_매출_비중": "데이터 없음"},
+                    "insights": {"주력_채널": "매장 (배달 매출 기록 없음)", "전략_방향": "매장 경험 개선"}
+                })
+            else:
                 place_data["data_sources"].append({
                     "source": "채널 분포 데이터",
                     "metrics": {
-                        "배달_매출_비중": f"{delivery_ratio:.1%}",
-                        "매장_매출_비중": f"{1 - delivery_ratio:.1%}"
+                        "배달_매출_비중": _pct(delivery_ratio),
+                        "매장_매출_비중": _pct(1 - delivery_ratio)
                     },
                     "insights": {
                         "주력_채널": "배달" if delivery_ratio > 0.6 else "매장" if delivery_ratio < 0.3 else "혼합",
@@ -233,32 +271,31 @@ class DataMapperFor4P:
                 })
 
         # DS3: 고객 유형 (거주/직장/유동)
-        if not self.loader.ds3.empty:
-            ds3_row = self.loader.ds3[self.loader.ds3['가맹점구분번호'] == store_id]
-            if not ds3_row.empty:
-                row = ds3_row.iloc[-1]
-                resident = row.get('거주 이용 고객 비율', 0)
-                worker = row.get('직장 이용 고객 비율', 0)
-                floating = row.get('유동인구 이용 고객 비율', 0)
+        row = _latest_row(self.loader.ds3, store_id)
+        if row is not None and not pd.isna(row.get('거주 이용 고객 비율')):
+            resident = row['거주 이용 고객 비율']
+            worker = row['직장 이용 고객 비율']
+            floating = row['유동인구 이용 고객 비율']
 
-                main_customer_type = max(
-                    [('거주민', resident), ('직장인', worker), ('유동인구', floating)],
-                    key=lambda x: x[1]
-                )
+            main_customer_type = max(
+                [('거주민', resident), ('직장인', worker), ('유동인구', floating)],
+                key=lambda x: x[1]
+            )
 
-                place_data["data_sources"].append({
-                    "source": "상권 특성 데이터",
-                    "metrics": {
-                        "거주_고객": f"{resident:.1%}",
-                        "직장_고객": f"{worker:.1%}",
-                        "유동_고객": f"{floating:.1%}"
-                    },
-                    "insights": {
-                        "주_고객_유형": main_customer_type[0],
-                        "입지_특성": "주거 상권" if resident > 0.4 else "업무 상권" if worker > 0.4 else "유동 상권" if floating > 0.4 else "복합 상권",
-                        "전략_방향": "근린 편의 중심 (배달/테이크아웃)" if resident > 0.4 else "점심/회식 메뉴 강화" if worker > 0.4 else "접근성/간편식 중심"
-                    }
-                })
+            place_data["data_sources"].append({
+                "source": "상권 특성 데이터",
+                "metrics": {
+                    "거주_고객": _pct(resident),
+                    "직장_고객": _pct(worker),
+                    "유동_고객": _pct(floating)
+                },
+                # 가장 큰 유형이 40%를 넘을 때만 그 유형의 상권으로 본다 (거주 41%, 유동 59%면 유동 상권)
+                "insights": {
+                    "주_고객_유형": main_customer_type[0],
+                    "입지_특성": {"거주민": "주거 상권", "직장인": "업무 상권", "유동인구": "유동 상권"}[main_customer_type[0]] if main_customer_type[1] > 0.4 else "복합 상권",
+                    "전략_방향": {"거주민": "근린 편의 중심 (배달/테이크아웃)", "직장인": "점심/회식 메뉴 강화"}.get(main_customer_type[0] if main_customer_type[1] > 0.4 else None, "접근성/간편식 중심")
+                }
+            })
 
         return place_data
 
@@ -270,18 +307,17 @@ class DataMapperFor4P:
         }
 
         # DS3: 신규/재방문 고객
-        if not self.loader.ds3.empty:
-            ds3_row = self.loader.ds3[self.loader.ds3['가맹점구분번호'] == store_id]
-            if not ds3_row.empty:
-                row = ds3_row.iloc[-1]
-                new_customer = row.get('신규 고객 비중', 0)
-                revisit = row.get('재방문 고객 비중', 0)
+        row = _latest_row(self.loader.ds3, store_id)
+        if row is not None:
+            new_customer = row.get('신규 고객 비중')
+            revisit = row.get('재방문 고객 비중')
 
+            if not pd.isna(new_customer):
                 promotion_data["data_sources"].append({
                     "source": "고객 유입 데이터",
                     "metrics": {
-                        "신규_고객_비율": f"{new_customer:.1%}",
-                        "재방문_고객_비율": f"{revisit:.1%}"
+                        "신규_고객_비율": _pct(new_customer),
+                        "재방문_고객_비율": _pct(revisit)
                     },
                     "insights": {
                         "주_타겟": "신규 유입" if new_customer > 0.15 else "재방문 유도",
@@ -289,24 +325,26 @@ class DataMapperFor4P:
                     }
                 })
 
-                # 주 고객 연령/성별 분석
-                demographics = {
-                    "남성_20대": row.get('남성 20대이하 고객 비중', 0),
-                    "남성_30대": row.get('남성 30대 고객 비중', 0),
-                    "남성_40대": row.get('남성 40대 고객 비중', 0),
-                    "여성_20대": row.get('여성 20대이하 고객 비중', 0),
-                    "여성_30대": row.get('여성 30대 고객 비중', 0),
-                    "여성_40대": row.get('여성 40대 고객 비중', 0)
-                }
+            # 주 고객 연령/성별 분석
+            demographics = {
+                "남성_20대": row.get('남성 20대이하 고객 비중'),
+                "남성_30대": row.get('남성 30대 고객 비중'),
+                "남성_40대": row.get('남성 40대 고객 비중'),
+                "여성_20대": row.get('여성 20대이하 고객 비중'),
+                "여성_30대": row.get('여성 30대 고객 비중'),
+                "여성_40대": row.get('여성 40대 고객 비중')
+            }
+            demographics = {k: v for k, v in demographics.items() if not pd.isna(v)}
 
+            if demographics:
                 main_demo = max(demographics.items(), key=lambda x: x[1])
 
                 promotion_data["data_sources"].append({
                     "source": "타겟 고객 프로파일",
-                    "metrics": demographics,
+                    "metrics": {k: _pct(v) for k, v in demographics.items()},
                     "insights": {
                         "주_타겟_고객": main_demo[0],
-                        "타겟_비중": f"{main_demo[1]:.1%}",
+                        "타겟_비중": _pct(main_demo[1]),
                         "추천_채널": self._get_promotion_channel(main_demo[0]),
                         "추천_메시지": self._get_promotion_message(main_demo[0])
                     }
@@ -317,19 +355,21 @@ class DataMapperFor4P:
             df_row = self.loader.df_final[self.loader.df_final['가맹점구분번호'] == store_id]
             if not df_row.empty:
                 row = df_row.iloc[0]
-                sales_growth = row.get('Δsales_4w', 0)
+                sales_growth = row.get('Δsales_4w')
 
-                promotion_data["data_sources"].append({
-                    "source": "성장 트렌드 데이터",
-                    "metrics": {
-                        "매출_증감률": f"{sales_growth:.1%}",
-                        "경쟁_강도": f"{row.get('comp_intensity', 0):.2f}"
-                    },
-                    "insights": {
-                        "프로모션_강도": "공격적 마케팅 필요" if sales_growth < 0 else "유지 전략" if sales_growth < 0.05 else "브랜딩 집중",
-                        "전략_방향": "할인/이벤트 집중" if sales_growth < 0 else "고객 만족도 유지" if sales_growth < 0.1 else "프리미엄 이미지 구축"
-                    }
-                })
+                if not pd.isna(sales_growth):
+                    top = self._top_pct('Δsales_4w', sales_growth)  # 하위 25% / 가운데 50% / 상위 25%
+                    promotion_data["data_sources"].append({
+                        "source": "성장 트렌드 데이터",
+                        "metrics": {
+                            "매출_증감률": f"{sales_growth:.1%} (전체 가맹점 중 상위 {top:.0f}%)",
+                            "경쟁_강도": f"{row.get('comp_intensity', 0):.2f}"
+                        },
+                        "insights": {
+                            "프로모션_강도": "성장세, 브랜딩 집중" if top <= 25 else "유지 전략" if top < 75 else "매출 감소세",
+                            "전략_방향": "프리미엄 이미지 구축" if top <= 25 else "고객 만족도 유지" if top < 75 else "할인/이벤트 집중"
+                        }
+                    })
 
         return promotion_data
 
@@ -390,3 +430,17 @@ if __name__ == "__main__":
 
         # JSON 출력
         print(json.dumps(data_4p, ensure_ascii=False, indent=2))
+
+        # 자체 점검: 비율은 0~100% 범위로 나오고 결측 표시값이 새어 나오지 않는다
+        import re
+        text = json.dumps(data_4p, ensure_ascii=False)
+        assert "99999" not in text, "결측 표시값이 그대로 나왔다"
+        assert all(float(m) <= 100 for m in re.findall(r"상위 (\d+\.?\d*)%", text)), "순위 비율이 100%를 넘는다"
+
+        # 판정이 한 값으로 몰리지 않는다 (고정 임계값일 때는 전원 "안정"이었다)
+        from collections import Counter
+        ids = loader.df_final['가맹점구분번호'].sample(300, random_state=0)
+        stability = Counter(mapper.get_price_data(i)["data_sources"][-1]["insights"]["가격_안정성"] for i in ids)
+        print(dict(stability))
+        assert len(stability) == 3 and max(stability.values()) < 0.7 * len(ids), stability
+        print("ok")

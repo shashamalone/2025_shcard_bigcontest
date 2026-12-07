@@ -10,7 +10,8 @@ import requests
 
 from pydantic import BaseModel
 from typing import Literal
-import json
+
+from prompt import render  # 프롬프트 문구는 agent/prompt/*.j2
 
 class IntentClassification(BaseModel):
     """Intent 분류 결과"""
@@ -22,35 +23,9 @@ def classify_user_intent(user_input: str) -> IntentClassification:
     """사용자 입력 의도 분류 (초고속)"""
 
     try:
-        from langchain_google_genai import ChatGoogleGenerativeAI  # 없으면 아래 규칙 분류로 폴백
-        llm = ChatGoogleGenerativeAI(
-            google_api_key=os.environ["GOOGLE_API_KEY"],
-            model="gemini-3.5-flash",
-            temperature=0.0,
-            max_output_tokens=1024  # gemini-3.5-flash 는 답 전에 추론 토큰을 써서 150 이면 답이 잘린다(MAX_TOKENS)
-        )
+        from llm import invoke_structured  # langchain 이 없거나 호출이 실패하면 아래 규칙 분류로 폴백
 
-        prompt = f"""사용자 요청을 3가지 중 분류:
-
-1. 종합_전략_수립: 장기 전략, STP 분석, 종합 컨설팅
-2. 상황_전술_제안: 날씨/이벤트 대응, 긴급 프로모션
-3. 콘텐츠_생성_가이드: SNS 콘텐츠, 인스타/블로그
-
-입력: "{user_input}"
-
-JSON 출력 (예시):
-{{"task_type": "상황_전술_제안", "confidence": 0.9, "reasoning": "날씨 키워드 감지"}}"""
-        response = llm.invoke(prompt)
-        content = response.content.strip()
-
-        # JSON 파싱
-        if "```json" in content:
-            content = content.split("```json")[1].split("```")[0].strip()
-        elif "```" in content:
-            content = content.split("```")[1].split("```")[0].strip()
-
-        data = json.loads(content)
-        return IntentClassification(**data)
+        return invoke_structured(IntentClassification, render("intent_classify", user_input=user_input), temperature=0.0)
 
     except Exception as e:
         print(f"⚠️ LLM 분류 실패: {e}, 룰 베이스 사용")

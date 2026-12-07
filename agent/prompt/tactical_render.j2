@@ -1,0 +1,30 @@
+{#- 상황 전술 카드 마크다운. LLM 프롬프트가 아니라 TacticalCardOutput(구조화 출력)을 고정 서식으로 찍는 템플릿이다. -#}
+# ⚡ 상황 전술 카드
+
+**{{ card.headline }}**
+
+- **가맹점**: {{ ctx.store_name }} ({{ ctx.industry }})
+- **기본 전략**: {{ selected.title }}
+- **상황**: {{ situation_summary }}
+
+## 핵심 액션
+{%- for a in card.actions %}
+
+### {{ loop.index }}. {{ a.name }}
+- **실행 방법**: {{ a.how }}
+- **가맹점 근거**: {{ a.store_basis }}
+- **상황 연계**: {{ a.situation_link }}
+- **예상 효과**: {{ a.expected_effect }}
+- **예산**: {{ a.budget_manwon }}만원
+{%- endfor %}
+
+## 💰 예상 예산
+{%- for a in card.actions %}
+- {{ a.name }}: {{ a.budget_manwon }}만원
+{%- endfor %}
+- **총 예산**: {{ card.actions|sum(attribute='budget_manwon') }}만원
+
+## 📊 예상 효과 (목표)
+- 매출: {{ card.expected_sales }}
+- 신규 고객: {{ card.expected_new_customers }}
+- 재방문: {{ card.expected_revisit }}

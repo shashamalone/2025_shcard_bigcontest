@@ -4,6 +4,7 @@ marketing_system_v2_integrated.py의 strategy_4p_agent를 대체
 """
 
 from data_mapper_for_4p import DataLoaderFor4P, DataMapperFor4P
+from prompt import render  # 프롬프트 문구는 agent/prompt/*.j2
 from langchain_google_genai import ChatGoogleGenerativeAI
 import json
 import os
@@ -91,57 +92,15 @@ def strategy_4p_agent_enhanced(state) -> dict:
     # JSON 문자열로 변환
     data_4p_json = json.dumps(data_4p_summary, ensure_ascii=False, indent=2)
 
-    prompt = f"""
-당신은 마케팅 전략가입니다. 다음 **실제 가맹점 데이터**와 STP 분석 결과를 바탕으로 **3가지 대안 전략 카드**를 생성하세요.
-
-# 가맹점 정보
-- 이름: {stp.store_current_position.store_name}
-- 업종: {stp.store_current_position.industry}
-- 타겟 군집: {stp.target_cluster_name}
-- 근접 경쟁자: {len(stp.nearby_competitors)}개
-
-# 포지셔닝 축 분석
-- PC1: {pc1_info.interpretation}
-  주요 요인: {pc1_features_str}
-
-- PC2: {pc2_info.interpretation}
-  주요 요인: {pc2_features_str}
-
-# 현재 위치
-- PC1 Score: {stp.store_current_position.pc1_score:.2f}
-- PC2 Score: {stp.store_current_position.pc2_score:.2f}
-
----
-
-# 🔥 가맹점 실제 운영 데이터 (4P 매핑)
-
-{data_4p_json}
-
----
-
-위 데이터를 **반드시 활용**하여 다음 형식으로 **3가지 전략 카드**를 작성하세요:
-
-**전략 카드 1: [제목]**
-- Product: [제품 전략 - Product 데이터의 insights 활용]
-- Price: [가격 전략 - Price 데이터의 insights 활용]
-- Place: [유통 전략 - Place 데이터의 insights 활용]
-- Promotion: [프로모션 전략 - Promotion 데이터의 insights 활용]
-- 포지셔닝 컨셉: [차별화 메시지]
-- 예상 효과: [기대 효과]
-- 우선순위: High
-- 데이터 근거: [사용한 데이터 명시]
-
-**전략 카드 2: [제목]**
-(동일 형식, 다른 전략 방향)
-
-**전략 카드 3: [제목]**
-(동일 형식, 또 다른 전략 방향)
-
-**중요:**
-- 각 P(Product, Price, Place, Promotion)마다 위에 제공된 실제 데이터의 insights를 **구체적으로 언급**하세요.
-- 예: "배달 매출 비중이 65%로 높으므로 배달 전용 메뉴 개발"
-- 예: "주 고객이 여성 30대(35%)이므로 인스타그램 피드 중심 마케팅"
-"""
+    prompt = render(
+        "strategy_4p_legacy",
+        stp=stp,
+        pc1_info=pc1_info,
+        pc2_info=pc2_info,
+        pc1_features_str=pc1_features_str,
+        pc2_features_str=pc2_features_str,
+        data_4p_json=data_4p_json,
+    )
 
     response = llm.invoke(prompt)
     content = response.content.strip()

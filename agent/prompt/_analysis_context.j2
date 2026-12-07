@@ -1,0 +1,41 @@
+{#- 앞 단계(시장 분석, 4P 매핑) 결과. 4P 전략, 보고서, 전술 카드, 콘텐츠 프롬프트가 include 로 같이 쓴다.
+    ctx 는 marketing_system.build_analysis_context() 가 만든다. -#}
+# 분석 결과 (앞 단계 에이전트 산출물)
+아래 수치만 근거로 쓴다. 여기에 없는 수치(매출액, 고객 수 등)는 만들지 않는다.
+
+## 가맹점
+- 이름: {{ ctx.store_name }}
+- 업종: {{ ctx.industry }}
+{%- if ctx.area %}
+- 상권: {{ ctx.area }}
+{%- endif %}
+
+## 시장 포지션 (같은 업종 가맹점들의 PCA 지도)
+{%- for axis in ctx.axes %}
+- {{ axis.name }} 점수 {{ "%.2f"|format(axis.score) }}: {{ axis.interpretation }}{% if axis.features %} (주요 요인: {{ axis.features }}){% endif %}
+{%- endfor %}
+- 소속 군집: {{ ctx.cluster_name }}{% if ctx.cluster %} — {{ ctx.cluster.characteristics }} (매장 {{ ctx.cluster.store_count }}곳){% endif %}
+- 근접 경쟁자: {{ ctx.competitors|length }}곳{% if ctx.competitors %} (가까운 순){% endif %}
+{%- for c in ctx.competitors[:3] %}
+  - {{ c.store_name }} ({{ c.cluster }}, 거리 {{ c.distance }})
+{%- endfor %}
+{%- if ctx.white_space %}
+- 경쟁이 적은 빈 포지션: PC1 {{ "%.2f"|format(ctx.white_space.pc1_coord) }}, PC2 {{ "%.2f"|format(ctx.white_space.pc2_coord) }} (기회 점수 {{ "%.2f"|format(ctx.white_space.opportunity_score) }}, 0~1)
+{%- endif %}
+{%- if ctx.risk_top_pct is not none %}
+
+## 폐업 위험
+- 전체 가맹점 {{ ctx.risk_store_count }}곳 중 위험도 상위 {{ ctx.risk_top_pct }}% (숫자가 작을수록 위험이 크다. 확률이 아니라 순위다.)
+{%- endif %}
+
+## 4P 운영 데이터 (최신 월 기준)
+"구간" 값은 상대 순위 구간이다 (1에 가까울수록 상위, 6이 최하위). 취소율 구간은 방향이 확인되지 않았으니 판단 근거로 쓰지 않는다.
+{%- for p_name, sources in ctx.data_4p.items() %}
+
+### {{ p_name }}
+{%- for s in sources %}
+- {{ s.source }}: {{ s.metrics }} → 판단: {{ s.insights }}
+{%- endfor %}
+{%- else %}
+데이터 없음
+{%- endfor %}

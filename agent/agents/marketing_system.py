@@ -37,7 +37,6 @@ logging.getLogger('absl').setLevel(logging.ERROR)
 
 # Langchain & Langgraph
 from langchain_core.messages import BaseMessage, HumanMessage, AIMessage
-from langchain_google_genai import ChatGoogleGenerativeAI
 from langgraph.graph import StateGraph, START, END
 from langgraph.checkpoint.memory import MemorySaver
 from pydantic import BaseModel, Field
@@ -49,9 +48,11 @@ from pydantic import BaseModel, Field
 import sys as _sys_path_guard
 _sys_path_guard.path.append(str(Path(__file__).resolve().parent.parent))  # agent/ (data_store)
 import data_store
+from prompt import render  # 프롬프트 문구는 agent/prompt/*.j2
+from llm import invoke_structured  # 모든 LLM 호출은 스키마로 고정된 출력을 받는다
 
-MODEL_NAME = "gemini-3.5-flash"
 DATA_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data")  # agent/data (실제 로딩은 data_store)
+DEFAULT_CONTENT_CHANNELS = ["Instagram", "Naver Blog"]  # prompt/content_channel.j2 의 채널명과 맞춘다
 
 # ============================================================================
 # 1. Data Models
@@ -124,6 +125,64 @@ class StrategyCard(BaseModel):
     priority: str
     data_evidence: List[str]
 
+# ── LLM 출력 스키마 (invoke_structured 로 강제) ──────────────────────────────
+# Gemini 는 자유 형식 Dict 를 스키마로 받지 못해서 필드를 모두 명시한다.
+
+class StrategyCardDraft(BaseModel):
+    """전략 카드 1장 (LLM 출력). 화면용 StrategyCard 로 변환해서 쓴다."""
+    title: str = Field(description="전략 제목, 10자 안팎")
+    product: str = Field(description="제품/메뉴 전략. 4P 운영 데이터의 수치를 인용")
+    price: str = Field(description="가격 전략. 수치 인용")
+    place: str = Field(description="유통/채널 전략. 수치 인용")
+    promotion: str = Field(description="프로모션 전략. 수치 인용")
+    positioning_concept: str = Field(description="타겟 고객에게 전달할 차별화 메시지 한 문장")
+    expected_outcome: str = Field(description="기대 효과. 목표 수치는 '목표'라고 밝힌다")
+    priority: Literal["High", "Medium", "Low"]
+    data_evidence: List[str] = Field(description="이 카드가 근거로 쓴 지표. '지표명 값' 형태, 2~5개")
+
+class StrategyCardsOutput(BaseModel):
+    """4P 전략 에이전트 출력"""
+    cards: List[StrategyCardDraft] = Field(description="서로 방향이 다른 전략 카드 3장")
+    recommended_card: int = Field(description="추천 카드 번호 (1, 2, 3 중 하나)")
+    recommendation_reason: str = Field(description="추천 이유. 근거 지표 포함, 2문장 이내")
+
+class Strategy4PDetail(BaseModel):
+    product: str
+    price: str
+    place: str
+    promotion: str
+
+class ActionStep(BaseModel):
+    action: str = Field(description="무엇을 하는지")
+    timing: str = Field(description="언제 (예: 1주차, 매주 금요일)")
+    kpi: str = Field(description="확인할 지표")
+
+class ReportOutput(BaseModel):
+    """종합 보고서 내용 (LLM 출력). 마크다운은 prompt/report_render.j2 가 만든다."""
+    summary: str = Field(description="상황과 추천 방향 요약, 3문장 이내")
+    diagnosis: List[str] = Field(description="핵심 진단 3~5개. 항목마다 지표와 값 포함")
+    stp_interpretation: str = Field(description="시장 내 위치가 이 가게에 뜻하는 바")
+    recommended_strategy: Strategy4PDetail = Field(description="추천 카드의 4P를 실행 관점에서 구체화")
+    alternatives: List[str] = Field(description="추천하지 않은 카드별로 언제 선택하면 좋은지 한 줄씩")
+    action_plan: List[ActionStep] = Field(description="실행 순서대로 4~6개")
+    risks: List[str] = Field(description="주의할 점 2~3개")
+
+class TacticalAction(BaseModel):
+    name: str = Field(description="액션명")
+    how: str = Field(description="구체적으로 무엇을 어떻게 하는지")
+    store_basis: str = Field(description="활용한 가맹점 특성/지표와 값")
+    situation_link: str = Field(description="상황(날씨/이벤트/사용자 요청)과의 연결")
+    expected_effect: str = Field(description="기대 효과")
+    budget_manwon: int = Field(description="예산, 만원 단위 정수")
+
+class TacticalCardOutput(BaseModel):
+    """상황 전술 카드 내용 (LLM 출력). 마크다운은 prompt/tactical_render.j2 가 만든다."""
+    headline: str = Field(description="이번 전술 한 줄 요약")
+    actions: List[TacticalAction] = Field(description="즉시 실행 가능한 액션 3개")
+    expected_sales: str = Field(description="매출 기대 효과")
+    expected_new_customers: str = Field(description="신규 고객 기대 효과")
+    expected_revisit: str = Field(description="재방문 기대 효과")
+
 # ============================================================================
 # 2. State Definitions
 # ============================================================================
@@ -155,6 +214,7 @@ class StrategyPlanningState(TypedDict):
     llm_raw_strategy_output: Optional[str]  # 🔥 LLM 원본 응답 (디버깅용)
     strategy_cards: List[StrategyCard]
     selected_strategy: Optional[StrategyCard]
+    recommendation_reason: str  # 추천 카드를 고른 이유 (LLM)
     execution_plan: str
     next: str
 
@@ -171,6 +231,7 @@ class SupervisorState(TypedDict):
     period_start: Optional[str]
     period_end: Optional[str]
     situation_context: Optional[Dict]
+    collect_mode: str  # "weather_only" | "event_only" (여기 없으면 그래프가 값을 버린다)
 
     # 콘텐츠 생성용
     content_channels: Optional[List[str]]
@@ -178,8 +239,10 @@ class SupervisorState(TypedDict):
     # 공통
     stp_output: Optional[STPOutput]
     store_raw_data: Optional[StoreRawData]
+    data_4p_mapped: Optional[Dict]  # 전략 팀의 4P 매핑 데이터 (보고서, 전술, 콘텐츠가 같이 쓴다)
     strategy_cards: List[StrategyCard]
     selected_strategy: Optional[StrategyCard]
+    recommendation_reason: str
     execution_plan: str
 
     # 출력 형태별
@@ -226,11 +289,6 @@ class PrecomputedPositioningLoader:
     def _generate_cluster_metadata(self):
         """cluster_name 및 characteristics 생성"""
 
-        def make_cluster_name(cid, pc1, pc2):
-            pc1_label = "High" if pc1 > 0.5 else "Mid" if pc1 > -0.5 else "Low"
-            pc2_label = "Compete" if pc2 > 0.5 else "Stable" if pc2 > -0.5 else "Safe"
-            return f"Cluster_{cid}_{pc1_label}_{pc2_label}"
-
         def make_characteristics(pc1, pc2):
             chars = []
             if pc1 > 1.0:
@@ -248,28 +306,34 @@ class PrecomputedPositioningLoader:
                 chars.append("보통 경쟁")
             return ", ".join(chars)
 
-        if 'cluster_name' not in self.cluster_profiles.columns:
-            self.cluster_profiles['cluster_name'] = self.cluster_profiles.apply(
-                lambda x: make_cluster_name(
-                    x['클러스터 ID'],
-                    x['PC1 평균 (X)'],
-                    x['PC2 평균 (Y)']
-                ),
-                axis=1
-            )
+        cp = self.cluster_profiles
+        if 'cluster_name' not in cp.columns:
+            # 화면, 프롬프트, 보고서에 그대로 나가는 이름이다. 이름이 빈칸인 예전 파일은 "그룹 2"로 둔다
+            cp['cluster_name'] = cp['클러스터 ID'].map(lambda cid: f"그룹 {str(cid).split()[-1]}")
+            # modeling/segmentation.ipynb 가 붙인 이름이 있으면 그것을 쓴다
+            if '클러스터명' in cp.columns:
+                cp['cluster_name'] = cp['클러스터명'].where(cp['클러스터명'].notna(), cp['cluster_name'])
 
-        if 'characteristics' not in self.cluster_profiles.columns:
-            self.cluster_profiles['characteristics'] = self.cluster_profiles.apply(
+        if 'characteristics' not in cp.columns:
+            cp['characteristics'] = cp.apply(
                 lambda x: make_characteristics(
                     x['PC1 평균 (X)'],
                     x['PC2 평균 (Y)']
                 ),
                 axis=1
             )
+            # PC 축 의미는 업종마다 달라 위 문구가 이름과 어긋난다. 위험·성과 점수가 있으면 그 값으로 설명한다
+            if {'R(위험)', 'P(성과)'} <= set(cp.columns):
+                scored = cp['R(위험)'].notna()
+                cp.loc[scored, 'characteristics'] = cp[scored].apply(
+                    lambda x: f"업종 평균 대비 위험 점수 {x['R(위험)']:+.2f}, 성과 점수 {x['P(성과)']:+.2f}", axis=1)
+                if '선택된 K' in cp.columns:
+                    cp.loc[~scored & (cp['선택된 K'] == 1), 'characteristics'] = "점포 수가 적어 업종 전체가 단일 경쟁 그룹"
 
     def get_pc_axis_interpretation(self, industry: str) -> Dict[str, PCAxisInterpretation]:
         """✅ PC축 해석 - PCA 가중치 상위 3개 요인 기반"""
         df = self.pca_loadings[self.pca_loadings['업종'] == industry].copy()
+        df = df.dropna(subset=['PC1 가중치', 'PC2 가중치'])  # 점포 1개 업종은 가중치가 빈칸 → 기본 해석
 
         if df.empty:
             return {
@@ -425,11 +489,17 @@ class PrecomputedPositioningLoader:
 
         row = df.iloc[0]
 
+        # 폐업 위험: 원값(중앙값 0.007, 최대 0.93)은 읽기 어려워 전체 가맹점 중 순위로 바꾼다.
+        # 업종 내 순위는 업종 절반이 16곳 이하라 너무 거칠다. 점수가 높을수록 폐업 비율이 높다(데이터로 확인).
+        risk_all = self.store_positioning['risk_score_xgb'].dropna()
+        risk = row.get('risk_score_xgb')
+        risk_top_pct = round(float((risk_all >= risk).mean() * 100), 1) if pd.notna(risk) and len(risk_all) else None
+
         return StoreRawData(
             store_id=position.store_id,
             store_name=position.store_name,
             industry=position.industry,
-            commercial_area=row.get('상권', 'N/A'),
+            commercial_area=row['상권'] if isinstance(row.get('상권'), str) else 'N/A',  # 상권이 빈칸인 가게(15곳)는 NA 라서 검증 오류가 났다
             monthly_sales=row.get('monthly_sales'),
             customer_count=row.get('customer_count'),
             avg_transaction=row.get('avg_transaction'),
@@ -437,7 +507,9 @@ class PrecomputedPositioningLoader:
                 'comp_intensity': row.get('comp_intensity'),
                 'market_churn_rate_4w': row.get('market_churn_rate_4w'),
                 'customer_fit_score': row.get('customer_fit_score'),
-                'risk_score_xgb': row.get('risk_score_xgb')
+                'risk_score_xgb': row.get('risk_score_xgb'),
+                'risk_top_pct': risk_top_pct,  # 위험도 상위 n% (작을수록 위험)
+                'risk_store_count': int(len(risk_all))
             }
         )
 
@@ -579,53 +651,58 @@ except ImportError as e:
     print(f"⚠️  data_mapper_for_4p 모듈 없음 - 기본 모드로 실행 (상세: {e})")
     HAS_4P_MAPPER = False
 
-def _summarize_4p_data(data_4p: Dict[str, Any]) -> Dict[str, Any]:
+def build_analysis_context(state: Dict[str, Any]) -> Dict[str, Any]:
+    """앞 단계(시장 분석, 4P 매핑) 결과를 뒤 에이전트 프롬프트에 넘길 형태로 모은다.
+
+    prompt/_analysis_context.j2 가 이 dict 를 `ctx` 로 받아 4P 전략, 보고서, 전술 카드, 콘텐츠 프롬프트에
+    같은 블록으로 넣는다. 새 분석 결과를 뒤 단계에 넘기려면 여기와 그 템플릿만 고치면 된다.
     """
-    4P 데이터를 LLM이 이해하기 쉬운 형태로 요약
+    stp = state['stp_output']
+    pos = stp.store_current_position
+    raw = state.get('store_raw_data') or stp.store_raw_data
+    features = raw.raw_features if raw else {}
 
-    Args:
-        data_4p: DataMapperFor4P.get_all_4p_data() 반환값
+    axes = []
+    for name, score in (('PC1', pos.pc1_score), ('PC2', pos.pc2_score)):
+        info = stp.pc_axis_interpretation.get(name)
+        # LLM 과 보고서에는 컬럼명(avg_survival_months) 대신 한글 설명(평균 생존개월수)을 쓴다
+        labels = [f.get('설명') or f['속성'] for f in info.top_features] if info else []
+        axes.append({
+            "name": name,
+            "score": score,
+            "interpretation": " vs ".join(labels[:2]) if len(labels) >= 2 else (info.interpretation if info else "해석 없음"),
+            "features": ", ".join(f"{label}({f['가중치']})" for label, f in zip(labels, info.top_features)) if info else "",
+        })
 
-    Returns:
-        요약된 4P 데이터 (JSON 직렬화 가능)
-    """
-    summary = {}
-
-    for p_type in ['Product', 'Price', 'Place', 'Promotion']:
-        if p_type not in data_4p:
+    data_4p = {}
+    for p_type in ('Product', 'Price', 'Place', 'Promotion'):
+        p_data = (state.get('data_4p_mapped') or {}).get(p_type)
+        if not isinstance(p_data, dict):
             continue
+        sources = [
+            {
+                "source": src.get('source', ''),
+                "metrics": ", ".join(f"{k} {v}" for k, v in src.get('metrics', {}).items()),
+                "insights": ", ".join(f"{k} {v}" for k, v in src.get('insights', {}).items()),
+            }
+            for src in p_data.get('data_sources', []) if isinstance(src, dict)
+        ]
+        if sources:
+            data_4p[p_type] = sources
 
-        p_data = data_4p[p_type]
-        summary[p_type] = {
-            "전략_방향": p_data.get('strategic_direction', ''),
-            "주요_인사이트": []
-        }
-
-        # 데이터 소스별 인사이트 추출
-        for source in p_data.get('data_sources', []):
-            if 'insights' not in source:
-                continue
-
-            insights = source['insights']
-            source_name = source.get('source', 'unknown')
-
-            # 숫자가 포함된 인사이트만 추출 (정량적)
-            for key, value in insights.items():
-                if key == 'source':
-                    continue
-
-                # 숫자가 포함되어 있으면 추가
-                if isinstance(value, (int, float)) or (isinstance(value, str) and any(c.isdigit() for c in str(value))):
-                    summary[p_type]["주요_인사이트"].append({
-                        "출처": source_name,
-                        "지표": key,
-                        "값": value
-                    })
-
-        # 인사이트 개수 제한 (상위 5개)
-        summary[p_type]["주요_인사이트"] = summary[p_type]["주요_인사이트"][:5]
-
-    return summary
+    return {
+        "store_name": state.get('target_store_name') or pos.store_name,
+        "industry": pos.industry,
+        "area": raw.commercial_area if raw and isinstance(raw.commercial_area, str) and raw.commercial_area != 'N/A' else None,
+        "axes": axes,
+        "cluster_name": pos.cluster_name,
+        "cluster": next((c for c in stp.cluster_profiles if c.cluster_name == pos.cluster_name), None),
+        "competitors": stp.nearby_competitors,
+        "white_space": stp.recommended_white_space,
+        "risk_top_pct": features.get('risk_top_pct'),
+        "risk_store_count": features.get('risk_store_count'),
+        "data_4p": data_4p,
+    }
 
 def stp_validation_agent(state: StrategyPlanningState) -> StrategyPlanningState:
     """
@@ -689,101 +766,8 @@ def stp_validation_agent(state: StrategyPlanningState) -> StrategyPlanningState:
     state['next'] = "strategy_4p_agent"
     return state
 
-# ============================================================================
-# Helper Functions for Strategy Card Parsing
-# ============================================================================
-
-def _extract_field(text: str, pattern: str, default: str = "") -> str:
-    """정규식으로 필드 추출"""
-    import re
-    match = re.search(pattern, text, re.IGNORECASE | re.DOTALL)
-    return match.group(1).strip() if match else default
-
-def _extract_evidence(text: str) -> List[str]:
-    """데이터 근거 추출"""
-    import re
-    evidence = []
-    # "데이터 근거:", "근거:", "Evidence:" 등의 섹션에서 추출
-    patterns = [
-        r'데이터 근거[:\s]*(.+?)(?=\n\n|\Z)',
-        r'근거[:\s]*(.+?)(?=\n\n|\Z)',
-        r'Evidence[:\s]*(.+?)(?=\n\n|\Z)'
-    ]
-    for pattern in patterns:
-        match = re.search(pattern, text, re.IGNORECASE | re.DOTALL)
-        if match:
-            lines = match.group(1).strip().split('\n')
-            evidence = [line.strip('- ').strip() for line in lines if line.strip()]
-            break
-    return evidence[:5]  # 최대 5개
-
-def _parse_strategy_cards_from_llm(content: str, base_evidence: List[str]) -> List[StrategyCard]:
-    """
-    LLM 응답에서 전략 카드 파싱
-
-    예상 형식:
-    **전략 카드 1: [제목]**
-    - Product: [...]
-    - Price: [...]
-    - Place: [...]
-    - Promotion: [...]
-    - 포지셔닝 컨셉: [...]
-    - 예상 효과: [...]
-    - 우선순위: High/Medium/Low
-    """
-    import re
-
-    cards = []
-
-    # 전략 카드 블록 분리
-    card_blocks = re.split(r'\*\*전략 카드 \d+:', content)
-
-    for i, block in enumerate(card_blocks[1:], 1):  # 첫 번째는 빈 문자열
-        try:
-            # 제목 추출
-            title_match = re.search(r'^([^\n\*]+)', block)
-            title = title_match.group(1).strip().strip('*').strip() if title_match else f"전략 {i}"
-
-            # 4P 추출
-            product = _extract_field(block, r'[- ]*Product[:\s]*(.+?)(?=\n[- ]*(?:Price|가격)|$)', "제품 전략")
-            price = _extract_field(block, r'[- ]*Price[:\s]*(.+?)(?=\n[- ]*(?:Place|유통)|$)', "가격 전략")
-            place = _extract_field(block, r'[- ]*Place[:\s]*(.+?)(?=\n[- ]*(?:Promotion|프로모션)|$)', "유통 전략")
-            promotion = _extract_field(block, r'[- ]*Promotion[:\s]*(.+?)(?=\n[- ]*(?:포지셔닝|예상|우선순위)|$)', "프로모션 전략")
-
-            # 포지셔닝 컨셉
-            positioning = _extract_field(block, r'[- ]*포지셔닝 컨셉[:\s]*(.+?)(?=\n[- ]*(?:예상|우선순위)|$)', "차별화 전략")
-
-            # 예상 효과
-            outcome = _extract_field(block, r'[- ]*예상 효과[:\s]*(.+?)(?=\n[- ]*우선순위|$)', "긍정적 효과 예상")
-
-            # 우선순위
-            priority_text = _extract_field(block, r'[- ]*우선순위[:\s]*(High|Medium|Low)', "Medium")
-
-            # 카드 생성
-            card = StrategyCard(
-                card_id=i,
-                title=title,
-                positioning_concept=positioning,
-                strategy_4p={
-                    "product": product,
-                    "price": price,
-                    "place": place,
-                    "promotion": promotion
-                },
-                expected_outcome=outcome,
-                priority=priority_text,
-                data_evidence=base_evidence
-            )
-            cards.append(card)
-
-        except Exception as e:
-            print(f"   ⚠️  카드 {i} 파싱 실패: {e}")
-            continue
-
-    return cards
-
 def _generate_fallback_cards(stp: STPOutput, data_4p_summary: Dict, evidence: List[str]) -> List[StrategyCard]:
-    """파싱 실패 시 폴백 전략 카드 생성"""
+    """LLM 호출이 실패했을 때 쓰는 폴백 전략 카드"""
     cards = []
 
     # 데이터에서 인사이트 추출
@@ -869,202 +853,70 @@ def _generate_fallback_cards(stp: STPOutput, data_4p_summary: Dict, evidence: Li
     return cards
 
 def strategy_4p_agent(state: StrategyPlanningState) -> StrategyPlanningState:
-    """🔥 4P Strategy Agent - 실제 데이터 기반 전략 생성"""
+    """🔥 4P Strategy Agent - 분석 결과를 근거로 전략 카드 3장과 추천 카드를 만든다 (구조화 출력)"""
     print("[4P Strategy] 데이터 기반 3개 전략 카드 생성 중...")
 
-    task_type = state['task_type']
     stp = state['stp_output']
-    data_4p = state.get('data_4p_mapped', {})  # 🔥 4P 매핑 데이터
     user_query = state.get('user_query', '')  # 🔥 사용자 요청 가져오기
 
-    llm = ChatGoogleGenerativeAI(google_api_key=os.environ["GOOGLE_API_KEY"], model=MODEL_NAME, temperature=0.7)
+    # 기본 쿼리 "Analyze <가맹점명>"은 사용자 요청으로 보지 않는다
+    has_user_query = bool(user_query and user_query.strip() and user_query != f"Analyze {stp.store_current_position.store_name}")
 
-    # PC축 해석 정보
-    pc1_info = stp.pc_axis_interpretation['PC1']
-    pc2_info = stp.pc_axis_interpretation['PC2']
+    prompt = render(
+        "strategy_4p",
+        ctx=build_analysis_context(state),
+        has_user_query=has_user_query,
+        user_query=user_query,
+    )
 
-    pc1_features_str = ", ".join([f"{f['속성']}({f['가중치']})" for f in pc1_info.top_features])
-    pc2_features_str = ", ".join([f"{f['속성']}({f['가중치']})" for f in pc2_info.top_features])
+    try:
+        output = invoke_structured(StrategyCardsOutput, prompt, temperature=0.7)
+        state['llm_raw_strategy_output'] = output.model_dump_json()
 
-    # 🔥 4P 데이터를 JSON으로 구조화
-    data_4p_summary = {}
-    if data_4p and isinstance(data_4p, dict):
-        for p_type in ['Product', 'Price', 'Place', 'Promotion']:
-            if p_type in data_4p:
-                p_data = data_4p[p_type]
+        strategy_cards = [
+            StrategyCard(
+                card_id=i,
+                title=draft.title,
+                positioning_concept=draft.positioning_concept,
+                strategy_4p={"product": draft.product, "price": draft.price, "place": draft.place, "promotion": draft.promotion},
+                expected_outcome=draft.expected_outcome,
+                priority=draft.priority,
+                data_evidence=draft.data_evidence,
+            )
+            for i, draft in enumerate(output.cards[:3], 1)
+        ]
+        if not strategy_cards:
+            raise ValueError("전략 카드가 비어 있다")
 
-                # 타입 검증
-                if not isinstance(p_data, dict):
-                    continue
+        # 추천 번호가 범위를 벗어나면 1번 카드
+        recommended = output.recommended_card if 1 <= output.recommended_card <= len(strategy_cards) else 1
+        selected = strategy_cards[recommended - 1]
+        reason = output.recommendation_reason
 
-                summary = {"insights": []}
+        print(f"   ✓ {len(strategy_cards)}개 전략 카드 생성 완료 (추천: {recommended}번)")
+        for card in strategy_cards:
+            print(f"      {card.card_id}. {card.title} (우선순위: {card.priority})")
 
-                for source in p_data.get('data_sources', []):
-                    if isinstance(source, dict) and 'insights' in source:
-                        summary["insights"].append({
-                            "source": source.get('source', ''),
-                            **source['insights']
-                        })
-
-                data_4p_summary[p_type] = summary
-
-    data_4p_json = json.dumps(data_4p_summary, ensure_ascii=False, indent=2)
-
-    # 🔥 사용자 요청이 있으면 추가
-    user_query_section = ""
-    print(f"[DEBUG] user_query 체크: '{user_query}' (타입: {type(user_query)})")
-    print(f"[DEBUG] 기본 쿼리: 'Analyze {stp.store_current_position.store_name}'")
-
-    if user_query and user_query.strip() and user_query != f"Analyze {stp.store_current_position.store_name}":
-        print(f"[DEBUG] ✅ user_query 프롬프트에 추가됨: '{user_query}'")
-        user_query_section = f"""
-# 사용자 요청 사항
-**"{user_query}"**
-
-위 사용자 요청을 전략 카드에 최우선으로 반영하세요.
-- 특정 타겟층 언급 시 → 해당 타겟에 집중
-- 특정 방향성 언급 시 → 해당 방향으로 전략 수립
-- 키워드 언급 시 → 전략 카드 제목 및 내용에 포함
-
----
-"""
-    else:
-        print(f"[DEBUG] ❌ user_query 미적용 (조건 불충족)")
-
-    prompt = f"""
-당신은 마케팅 전략가입니다. 다음 **실제 가맹점 데이터**와 STP 분석 결과를 바탕으로 **3가지 대안 전략 카드**를 생성하세요.
-
-# 가맹점 정보
-- 이름: {stp.store_current_position.store_name}
-- 업종: {stp.store_current_position.industry}
-- 타겟 군집: {stp.target_cluster_name}
-- 근접 경쟁자: {len(stp.nearby_competitors)}개
-
-# 포지셔닝 축 분석
-- PC1: {pc1_info.interpretation}
-  주요 요인: {pc1_features_str}
-
-- PC2: {pc2_info.interpretation}
-  주요 요인: {pc2_features_str}
-
-# 현재 위치
-- PC1 Score: {stp.store_current_position.pc1_score:.2f}
-- PC2 Score: {stp.store_current_position.pc2_score:.2f}
-
-{user_query_section}
-
-# 🔥 가맹점 실제 운영 데이터 (4P 매핑)
-
-{data_4p_json if data_4p_json else "데이터 없음"}
-
----
-
-# 📝 작성 지침
-
-## 목표
-위에 제공된 **실제 가맹점 데이터**를 기반으로 **3가지 차별화된 전략 카드**를 작성하세요.
-각 전략 카드는 서로 다른 전략적 방향성을 가져야 하며, 데이터 기반 근거가 명확해야 합니다.
-
-## 출력 형식 (반드시 준수)
-
-**전략 카드 1: [구체적인 전략 제목 - 10자 이내]**
-- Product: [제품/메뉴 전략 - Product 데이터의 수치와 인사이트를 구체적으로 인용]
-- Price: [가격 책정 전략 - Price 데이터의 객단가, 결제 패턴 등 수치 포함]
-- Place: [유통/채널 전략 - Place 데이터의 배달/포장/내점 비율 등 명시]
-- Promotion: [프로모션/마케팅 전략 - Promotion 데이터의 고객 행동 패턴 반영]
-- 포지셔닝 컨셉: [타겟 고객에게 전달할 핵심 차별화 메시지 1문장]
-- 예상 효과: [매출/고객수/객단가 등 정량적 목표 포함한 기대 효과]
-- 우선순위: High
-
-**전략 카드 2: [구체적인 전략 제목 - 10자 이내]**
-- Product: [첫 번째 카드와 다른 관점의 제품 전략]
-- Price: [다른 가격 전략 접근법]
-- Place: [다른 채널 최적화 방향]
-- Promotion: [다른 타겟/메시지 전략]
-- 포지셔닝 컨셉: [차별화된 포지셔닝 메시지]
-- 예상 효과: [정량적 목표 포함]
-- 우선순위: Medium
-
-**전략 카드 3: [구체적인 전략 제목 - 10자 이내]**
-- Product: [세 번째 차별화 관점]
-- Price: [또 다른 가격 전략]
-- Place: [세 번째 채널 전략]
-- Promotion: [세 번째 프로모션 방향]
-- 포지셔닝 컨셉: [세 번째 포지셔닝]
-- 예상 효과: [정량적 목표]
-- 우선순위: Medium
-
-## 작성 원칙
-
-### 1. 데이터 기반 작성 (필수)
-- 각 4P 항목마다 위에 제공된 실제 데이터의 **수치를 구체적으로 인용**하세요
-- 좋은 예시: "배달 매출 비중 65%, 포장 20%, 내점 15%이므로 배달 전용 메뉴 3종 신규 개발"
-- 나쁜 예시: "배달 매출이 높으므로 배달 메뉴 개발" (수치 누락)
-
-### 2. 전략 차별화 (필수)
-- 카드 1: 공격적 성장 전략 (시장 확대, 신규 고객 유치)
-- 카드 2: 고객 경험 최적화 전략 (충성도 향상, 재방문율 증대)
-- 카드 3: 수익성 개선 전략 (객단가 상승, 비용 효율화)
-
-### 3. 포지셔닝 축 반영 (필수)
-- PC1 점수({stp.store_current_position.pc1_score:.2f})와 PC2 점수({stp.store_current_position.pc2_score:.2f})의 의미를 전략에 반영
-- 타겟 군집({stp.target_cluster_name})의 특성을 고려
-- 근접 경쟁자({len(stp.nearby_competitors)}개)와의 차별화 방안 명시
-
-### 4. 실행 가능성 (필수)
-- 추상적 표현 금지 ("브랜드 강화", "고객 만족도 향상" 등)
-- 구체적 액션 명시 ("신메뉴 3종 출시", "객단가 15% 인상", "배달앱 프로모션 월 2회" 등)
-
-### 5. 정량적 목표 (필수)
-- 예상 효과에는 반드시 숫자 포함 ("매출 20% 증가", "재방문율 15%p 향상" 등)
-
----
-
-**⚠️ 주의사항:**
-- 위 형식을 정확히 따르지 않으면 파싱 오류가 발생합니다
-- 각 항목은 반드시 "- Product:", "- Price:" 등으로 시작해야 합니다
-- 우선순위는 반드시 "High", "Medium", "Low" 중 하나여야 합니다
-- 데이터가 없는 경우에도 PC축 해석과 경쟁자 정보를 활용하여 전략을 작성하세요
-"""
-
-    response = llm.invoke(prompt)
-    content = response.content.strip()
-
-    # 🔥 LLM 응답 저장 (디버깅용)
-    state['llm_raw_strategy_output'] = content
-
-    # 🔥 데이터 근거 수집
-    evidence = [
-        f"PC1: {pc1_info.interpretation}",
-        f"PC2: {pc2_info.interpretation}",
-        f"근접 경쟁자: {len(stp.nearby_competitors)}개"
-    ]
-
-    # 4P 데이터에서 주요 인사이트 추가
-    if data_4p_summary:
-        for p_type in ['Product', 'Price', 'Place', 'Promotion']:
-            if p_type in data_4p_summary and data_4p_summary[p_type].get('insights'):
-                first_insight = data_4p_summary[p_type]['insights'][0]
-                # 마지막 키 값 추출 (전략 방향 등)
-                insight_keys = [k for k in first_insight.keys() if k != 'source']
-                if insight_keys:
-                    key = insight_keys[-1]
-                    evidence.append(f"{p_type}: {first_insight[key]}")
-
-    # 🔥 LLM 응답 파싱
-    strategy_cards = _parse_strategy_cards_from_llm(content, evidence)
-
-    # 파싱 실패 시 폴백 전략 생성
-    if not strategy_cards:
-        print("   ⚠️  LLM 응답 파싱 실패 - 폴백 전략 생성")
+    except Exception as e:
+        print(f"   ⚠️  전략 카드 생성 실패 - 폴백 전략 사용: {e}")
+        pc1_info = stp.pc_axis_interpretation['PC1']
+        pc2_info = stp.pc_axis_interpretation['PC2']
+        evidence = [
+            f"PC1: {pc1_info.interpretation}",
+            f"PC2: {pc2_info.interpretation}",
+            f"근접 경쟁자: {len(stp.nearby_competitors)}개"
+        ]
+        data_4p_summary = {
+            p_type: {"insights": [src['insights'] for src in p_data.get('data_sources', []) if isinstance(src, dict) and 'insights' in src]}
+            for p_type, p_data in (state.get('data_4p_mapped') or {}).items() if isinstance(p_data, dict)
+        }
         strategy_cards = _generate_fallback_cards(stp, data_4p_summary, evidence)
-    else:
-        print(f"   ✓ {len(strategy_cards)}개 전략 카드 생성 완료")
-        for i, card in enumerate(strategy_cards, 1):
-            print(f"      {i}. {card.title} (우선순위: {card.priority})")
+        selected = strategy_cards[0]
+        reason = ""
 
     state['strategy_cards'] = strategy_cards
-    state['selected_strategy'] = strategy_cards[0]
+    state['selected_strategy'] = selected
+    state['recommendation_reason'] = reason
     state['execution_plan'] = ""  # 실행 계획은 생략
     state['current_agent'] = "completed"
     state['next'] = END
@@ -1108,60 +960,90 @@ def top_supervisor_node(state: SupervisorState) -> SupervisorState:
     return state
 
 def generate_comprehensive_report_node(state: SupervisorState) -> SupervisorState:
-    """📊 종합 전략 수립 보고서"""
+    """📊 종합 전략 수립 보고서 - 분석 결과와 전략 카드 3장을 모두 받아 구조화 출력 → 고정 목차로 렌더"""
     print("\n[Report] 종합 전략 보고서 생성 중...")
 
-    llm = ChatGoogleGenerativeAI(google_api_key=os.environ["GOOGLE_API_KEY"], model=MODEL_NAME, temperature=0.3)
-    stp = state['stp_output']
+    ctx = build_analysis_context(state)
     selected = state['selected_strategy']
+    reason = state.get('recommendation_reason', '')
+    user_query = state.get('user_query', '')
 
-    pc1 = stp.pc_axis_interpretation['PC1']
-    pc2 = stp.pc_axis_interpretation['PC2']
+    prompt = render(
+        "report",
+        ctx=ctx,
+        cards=state['strategy_cards'],
+        selected=selected,
+        recommendation_reason=reason,
+        has_user_query=bool(user_query and user_query.strip() and user_query != f"Analyze {state.get('target_store_name', '')}"),
+        user_query=user_query,
+    )
 
-    prompt = f"""
-# 📊 마케팅 종합 전략 보고서
-
-## 1. 가맹점 개요
-- **이름**: {state['target_store_name']}
-- **업종**: {stp.store_current_position.industry}
-- **현재 위치**: PC1={stp.store_current_position.pc1_score:.2f}, PC2={stp.store_current_position.pc2_score:.2f}
-
-## 2. STP 분석
-### Segmentation (시장 세분화)
-- PC1 축: {pc1.interpretation}
-- PC2 축: {pc2.interpretation}
-
-### Targeting (타겟 선정)
-- **타겟 군집**: {stp.target_cluster_name}
-- **근접 경쟁자**: {len(stp.nearby_competitors)}개
-
-### Positioning (포지셔닝)
-- **전략**: {selected.positioning_concept}
-
-## 3. 4P 전략
-{json.dumps(selected.strategy_4p, ensure_ascii=False, indent=2)}
-
-## 4. 데이터 근거
-{chr(10).join(f"- {e}" for e in selected.data_evidence)}
-
----
-**보고서 작성 가이드**:
-- 경영진에게 제출할 수 있는 수준의 전문적인 보고서로 작성하세요.
-- 각 전략 카드의 구체적인 실행 방안을 포함하세요.
-- 정량적 목표와 기대 효과를 명확히 제시하세요.
-"""
-
-    response = llm.invoke(prompt)
-    state['final_report'] = response.content.strip()
+    report = invoke_structured(ReportOutput, prompt, temperature=0.3)
+    state['final_report'] = render("report_render", report=report, ctx=ctx, selected=selected, recommendation_reason=reason)
     state['next'] = END
     return state
 
 
+def _collect_situation(market_id: str, period_start: str, period_end: str, user_query: str, collect_mode: str) -> Optional[Dict]:
+    """상황 정보(날씨 또는 행사) 수집. 전술 카드와 콘텐츠 가이드가 같이 쓴다. 실패하면 None."""
+    situation_info = None
+    try:
+        from agents.situation_agent import collect_situation_info
 
+        # 🔍 디버깅: 상황 수집 파라미터 확인
+        print(f"   🔍 상황 수집 파라미터:")
+        print(f"      - market_id: {market_id}")
+        print(f"      - period_start: {period_start}")
+        print(f"      - period_end: {period_end}")
+        print(f"      - user_query: '{user_query}'")
+        print(f"      - collect_mode: {collect_mode}")
 
+        print(f"   📊 상황 정보 수집 중...")
 
+        situation_info = collect_situation_info(
+            market_id=market_id,
+            period_start=period_start,
+            period_end=period_end,
+            user_query=user_query,
+            collect_mode=collect_mode  # 사용자 선택 모드 전달
+        )
 
+        # 🔍 디버깅: 상황 수집 결과 확인
+        print(f"   🔍 situation_info 상세:")
+        print(f"      - 타입: {type(situation_info)}")
+        if isinstance(situation_info, dict):
+            print(f"      - 키 목록: {list(situation_info.keys())}")
+            print(f"      - 이벤트 수: {situation_info.get('event_count', 0)}")
+            print(f"      - 날씨 수: {situation_info.get('weather_count', 0)}")
+            print(f"      - has_valid_signal: {situation_info.get('has_valid_signal')}")
+            print(f"      - summary: {situation_info.get('summary', 'N/A')}")
 
+            # signals 상세 출력
+            signals = situation_info.get('signals', [])
+            print(f"      - signals 개수: {len(signals)}")
+            for i, sig in enumerate(signals[:3], 1):  # 상위 3개만
+                print(f"        [{i}] type={sig.get('type')}, signal_type={sig.get('signal_type')}")
+                print(f"            description={sig.get('description', 'N/A')[:80]}...")
+                print(f"            relevance={sig.get('relevance')}, reason={sig.get('reason', 'N/A')[:60]}...")
+
+            # citations 출력
+            citations = situation_info.get('citations', [])
+            print(f"      - citations 개수: {len(citations)}")
+            for i, cite in enumerate(citations[:2], 1):  # 상위 2개만
+                print(f"        [{i}] {cite}")
+
+            # 원본 데이터 샘플
+            print(f"      - events 원본 데이터 (키만): {list(situation_info.get('events', {}).keys())}")
+            print(f"      - weather 원본 데이터 (키만): {list(situation_info.get('weather', {}).keys())}")
+
+        print(f"   ✓ 상황 시그널: 이벤트={situation_info.get('event_count', 0)}, 날씨={situation_info.get('weather_count', 0)}")
+    except Exception as e:
+        import traceback
+        print(f"   ⚠️  상황 수집 실패: {e}")
+        print(f"   🔍 전체 에러 스택:")
+        print(traceback.format_exc())
+        situation_info = None
+    return situation_info
 
 
 def generate_tactical_card_node(state: SupervisorState) -> SupervisorState:
@@ -1172,70 +1054,13 @@ def generate_tactical_card_node(state: SupervisorState) -> SupervisorState:
     situation_info = None
 
     if state.get('target_market_id') and state.get('period_start') and state.get('period_end'):
-        try:
-            from agents.situation_agent import collect_situation_info
-            user_query = state.get('user_query', '')
-            # state에서 사용자가 선택한 collect_mode 가져오기 (기본값: weather_only)
-            collect_mode = state.get('collect_mode', 'weather_only')
-
-            # 🔍 디버깅: 상황 수집 파라미터 확인
-            print(f"   🔍 상황 수집 파라미터:")
-            print(f"      - market_id: {state.get('target_market_id')}")
-            print(f"      - period_start: {state.get('period_start')}")
-            print(f"      - period_end: {state.get('period_end')}")
-            print(f"      - user_query: '{user_query}'")
-            print(f"      - collect_mode: {collect_mode}")
-
-            print(f"   📊 상황 정보 수집 중...")
-
-            situation_info = collect_situation_info(
-                market_id=state['target_market_id'],
-                period_start=state['period_start'],
-                period_end=state['period_end'],
-                user_query=user_query,
-                collect_mode=collect_mode  # 사용자 선택 모드 전달
-            )
-
-            # 🔍 디버깅: 상황 수집 결과 확인
-            print(f"   🔍 situation_info 상세:")
-            print(f"      - 타입: {type(situation_info)}")
-            if isinstance(situation_info, dict):
-                print(f"      - 키 목록: {list(situation_info.keys())}")
-                print(f"      - 이벤트 수: {situation_info.get('event_count', 0)}")
-                print(f"      - 날씨 수: {situation_info.get('weather_count', 0)}")
-                print(f"      - has_valid_signal: {situation_info.get('has_valid_signal')}")
-                print(f"      - summary: {situation_info.get('summary', 'N/A')}")
-
-                # signals 상세 출력
-                signals = situation_info.get('signals', [])
-                print(f"      - signals 개수: {len(signals)}")
-                for i, sig in enumerate(signals[:3], 1):  # 상위 3개만
-                    print(f"        [{i}] type={sig.get('type')}, signal_type={sig.get('signal_type')}")
-                    print(f"            description={sig.get('description', 'N/A')[:80]}...")
-                    print(f"            relevance={sig.get('relevance')}, reason={sig.get('reason', 'N/A')[:60]}...")
-
-                # citations 출력
-                citations = situation_info.get('citations', [])
-                print(f"      - citations 개수: {len(citations)}")
-                for i, cite in enumerate(citations[:2], 1):  # 상위 2개만
-                    print(f"        [{i}] {cite}")
-
-                # 원본 데이터 샘플
-                print(f"      - events 원본 데이터 (키만): {list(situation_info.get('events', {}).keys())}")
-                print(f"      - weather 원본 데이터 (키만): {list(situation_info.get('weather', {}).keys())}")
-
-            print(f"   ✓ 상황 시그널: 이벤트={situation_info.get('event_count', 0)}, 날씨={situation_info.get('weather_count', 0)}")
-        except Exception as e:
-            import traceback
-            print(f"   ⚠️  상황 수집 실패: {e}")
-            print(f"   🔍 전체 에러 스택:")
-            print(traceback.format_exc())
-            situation_info = None
+        situation_info = _collect_situation(state['target_market_id'], state['period_start'], state['period_end'],
+                                            state.get('user_query', ''), state.get('collect_mode', 'weather_only'))
     else:
         print("[DEBUG] 상황 정보 수집 조건 불충족 - target_market_id, period_start, period_end 중 하나 이상 누락")
 
-    llm = ChatGoogleGenerativeAI(google_api_key=os.environ["GOOGLE_API_KEY"], model=MODEL_NAME, temperature=0.7)
-    stp = state['stp_output']
+    state['situation_context'] = situation_info
+    ctx = build_analysis_context(state)
     selected = state['selected_strategy']
 
     # 🔥 사용자 요청 분석
@@ -1263,201 +1088,76 @@ def generate_tactical_card_node(state: SupervisorState) -> SupervisorState:
         signals_text = "상황 정보 없음 - 가맹점 데이터 기반 전략을 우선 고려"
         citations_text = "N/A"
 
-    # 가맹점 상세 정보
-    store_position = stp.store_current_position
-    store_cluster = next((c for c in stp.cluster_profiles if c.cluster_name == store_position.cluster_name), None)
+    # 날씨 시그널 수치 (날씨 정보가 있을 때만 프롬프트에 들어간다)
+    weather_details = situation_info.get('signals', [{}])[0].get('details', {}) if has_weather else {}
 
-    # PC 축 해석 가져오기
-    pc1_label = stp.pc_axis_interpretation.get('PC1', PCAxisInterpretation(axis='PC1', interpretation='특성 1')).interpretation
-    pc2_label = stp.pc_axis_interpretation.get('PC2', PCAxisInterpretation(axis='PC2', interpretation='특성 2')).interpretation
+    # 날씨/이벤트/사용자 요청에 따른 문구 분기는 prompt/tactical_card.j2 안에 있다
+    prompt = render(
+        "tactical_card",
+        ctx=ctx,
+        selected=selected,
+        situation_summary=situation_summary,
+        signals_text=signals_text,
+        citations_text=citations_text,
+        has_events=bool(has_events),
+        has_weather=bool(has_weather),
+        has_user_query=bool(has_user_query),
+        user_query=user_query,
+        temp_mean=weather_details.get('temp_mean', 'N/A'),
+        pop_mean=weather_details.get('pop_mean', 'N/A'),
+    )
 
-    store_detail = f"""
-- **가맹점명**: {state['target_store_name']}
-- **업종**: {store_position.industry}
-- **시장 포지션**: PC1={store_position.pc1_score:.2f} ({pc1_label}), PC2={store_position.pc2_score:.2f} ({pc2_label})
-- **소속 군집**: {store_position.cluster_name}
-- **군집 특성**: {store_cluster.characteristics if store_cluster else 'N/A'}
-- **군집 매장 수**: {store_cluster.store_count if store_cluster else 'N/A'}개
-"""
-
-    # 🔥 상황별 특화 지침 (날씨/이벤트 구분)
-    situation_guide = ""
-
-    if has_events and has_weather:
-        situation_guide = """
-
-## 🔄 통합 상황 활용
-**날씨와 이벤트를 동시에 고려**하여 시너지 효과를 극대화하세요:
-- 날씨에 따른 이벤트 참여 방식 조정
-- 이벤트 전후 날씨 변화 대응
-- 복합 프로모션 기회 발굴
-
-### ⏰ 실행 타임라인
-- 이벤트 시작 전 (D-3~D-1): [날씨 예보 고려한 준비사항]
-- 이벤트 진행 중: [실시간 날씨 대응]
-- 이벤트 종료 후 (D+1~D+3): [후속 조치]
-"""
-    elif has_events:
-        situation_guide = """
-
-## 📅 이벤트 중심 전략
-**주변 행사/이벤트를 최대한 활용**하세요:
-- 예상 방문객 동선 분석 및 유입 전략
-- 이벤트 참여자 타겟팅
-- 시간대별 차별화 전략
-
-### ⏰ 실행 타임라인
-- 이벤트 시작 전 (D-3~D-1): [준비사항]
-- 이벤트 진행 중: [실시간 대응]
-- 이벤트 종료 후 (D+1~D+3): [후속 조치]
-"""
-    elif has_weather:
-        situation_guide = """
-
-## 🌤️ 날씨 기반 전략
-**기상 조건에 최적화된 마케팅**을 수행하세요:
-
-### 필수 고려사항
-1. **메뉴/상품 전략**: 날씨별 추천 (더울 때 시원한 메뉴, 추울 때 따뜻한 메뉴, 비올 때 실내 메뉴)
-2. **공간 활용**: 실내/야외 공간 활용도 조정 (테라스, 포장마차, 배달 등)
-3. **프로모션**: 날씨 기반 할인/이벤트 (맑은 날 야외석 할인, 비오는 날 배달 무료)
-4. **운영 조정**: 배달/포장 비중 조정
-
-### 🌡️ 수집된 기상 정보 활용
-**반드시 아래 정보를 전술에 반영하세요**:
-- 평균 기온 → 메뉴/상품 선택
-- 강수 확률 → 실내외 운영 전략
-- 날씨 추세 → 프로모션 타이밍
-"""
-    else:
-        situation_guide = """
-
-## 🏪 가맹점 중심 전략
-상황 정보가 없으므로 **가맹점의 강점과 업종 특성에 집중**하세요.
-"""
-
-    user_request_text = '## 🎯 사용자 요청 사항 (최우선)\n**"' + user_query + '"**\n\n⚠️ **중요**: 위 사용자 요청을 전술의 핵심으로 삼으세요.\n- 현재 상황 시그널과 다를 수 있지만, **사용자 요청을 최우선**으로 반영하세요.\n- 예: 현재 날씨가 맑음이지만 사용자가 "폭염 대응"을 요청했다면, 폭염 시나리오 기반 전술을 제시하세요.\n- 사용자 요청에 특정 타겟/채널/방향이 명시되어 있다면 반드시 포함하세요.\n' if has_user_query else ''
-    priority_text = '1. **🎯 사용자 요청 최우선 반영** - 위 사용자 요청사항을 전술의 핵심으로 삼으세요\n2. **가맹점 특성 활용** - 가맹점 정보를 구체적으로 반영\n3. **상황 시그널 참고** - ' + ('날씨 정보를 부가적으로 활용' if has_weather else '이벤트 정보를 부가적으로 활용' if has_events else '가맹점 데이터 중심') if has_user_query else '1. **가맹점 특성 활용** - 위 가맹점 정보를 구체적으로 반영\n2. **상황 시그널 반영** - ' + ('날씨 조건을 활용' if has_weather else '이벤트 정보를 활용' if has_events else '가맹점 데이터에 집중')
-    action_format_text = '- **사용자 요청 반영**: 사용자 요청("' + user_query + '")을 어떻게 실현하는가?\n   - **가맹점 활용**: 어떤 가맹점 특성을 활용하는가?\n   - **실행 방법**: 구체적으로 무엇을 어떻게 할 것인가?\n   - **상황 시그널**: ' + ('현재 날씨와 다를 수 있지만 사용자 요청 기준으로 전략 수립' if has_weather else '현재 이벤트와 다를 수 있지만 사용자 요청 기준으로 전략 수립' if has_events else '사용자 요청 중심 전략') if has_user_query else '- **가맹점 활용**: 어떤 가맹점 특성/강점을 활용하는가?\n   - **실행 방법**: 구체적으로 무엇을 어떻게 할 것인가?\n   - **상황 연계**: ' + ('날씨 정보(기온, 강수확률 등)를 어떻게 활용하는가?' if has_weather else '이벤트 정보를 어떻게 활용하는가?' if has_events else '(가맹점 데이터 기반)')
-
-    prompt = f"""당신은 데이터 기반 마케팅 전략가입니다. **가맹점의 현재 상황과 특성을 중심으로**, 상황 시그널을 부가적으로 활용하여 즉시 실행 가능한 전술을 제시하세요.
-
-## 🏪 가맹점 분석 (핵심)
-{store_detail}
-
-## 🎯 기본 전략 방향
-**{selected.title}**
-- 포지셔닝: {selected.positioning_concept}
-- 예상 효과: {selected.expected_outcome}
-
-## 📍 현재 상황 정보 (참고)
-{situation_summary}
-
-### 주요 시그널
-{signals_text}
-
-### 참고 자료
-{citations_text}
-{situation_guide}
-{user_request_text}
-
----
-
-## 💡 요청사항
-
-**우선순위:**
-{priority_text}
-
-### 핵심 액션 (Top 3)
-{'**사용자 요청을 최우선으로 반영한** 구체적이고 즉시 실행 가능한 액션:' if has_user_query else '**가맹점 특성을 최우선으로, 상황 시그널을 부가적으로 고려한** 구체적이고 즉시 실행 가능한 액션:'}
-
-**각 액션 형식:**
-1. **[액션명]**
-   {action_format_text}
-   - **예상 효과**: 정량적 기대 효과
-
-### 💰 예상 예산
-항목별 예산 (총 100만원 이하 권장):
-- [액션 1]: XX만원
-- [액션 2]: XX만원
-- [액션 3]: XX만원
-- **총 예산**: XX만원
-
-### 📊 예상 효과
-- 매출 증대율: XX%
-- 신규 고객: XX%
-- 재방문율: XX%p
-
----
-**핵심 원칙**:
-- ✅ 가맹점 특성 최우선 반영
-- ✅ 업종({store_position.industry}) 특성 고려
-- ✅ 군집({store_position.cluster_name}) 특성 활용
-- {'✅ 날씨 정보(기온 ' + str(situation_info.get('signals', [{}])[0].get('details', {}).get('temp_mean', 'N/A')) + '°C, 강수확률 ' + str(situation_info.get('signals', [{}])[0].get('details', {}).get('pop_mean', 'N/A')) + '%)를 구체적으로 활용' if has_weather else '✅ 이벤트 정보를 구체적으로 활용' if has_events else '⚠️ 가맹점 데이터 중심'}
-"""
-
-    response = llm.invoke(prompt)
-    state['tactical_card'] = response.content.strip()
+    card = invoke_structured(TacticalCardOutput, prompt, temperature=0.7)
+    state['tactical_card'] = render("tactical_render", card=card, ctx=ctx, selected=selected, situation_summary=situation_summary)
     state['next'] = END
     return state
 
 def generate_content_guide_node(state: SupervisorState) -> SupervisorState:
-    """📱 콘텐츠 생성 가이드 (무드보드 포함)"""
+    """📱 콘텐츠 생성 가이드 (무드보드 포함) - 분석 결과와 추천 전략을 콘텐츠 에이전트에 넘긴다"""
     print("\n[Content Guide] 콘텐츠 생성 가이드 작성 중...")
 
-    # agents/content_agent.py 활용
-    try:
-        from agents.content_agent import content_agent_node, ContentGuide
+    from agents.content_agent import content_agent_node
 
-        # state 변환 (방어 코드)
-        stp = state.get('stp_output') if state else None
-        selected = state.get('selected_strategy') if state else None
+    stp = state['stp_output']
+    selected = state['selected_strategy']
+    ctx = build_analysis_context(state)
 
-        if not stp or not selected:
-            raise ValueError(f"STP={bool(stp)} (타입: {type(stp)}), Strategy={bool(selected)} (타입: {type(selected)}) - 필수 데이터 누락")
+    # 상황 정보: 지역, 기간 입력이 없으면 가게 상권의 앞으로 7일 날씨를 쓴다 (수집하지 않으면 항상 "특이 상황 없음"이다)
+    market_id = state.get('target_market_id') or ctx['area']
+    if market_id:
+        today = date.today()
+        state['situation_context'] = _collect_situation(
+            market_id,
+            state.get('period_start') or today.isoformat(),
+            state.get('period_end') or (today + timedelta(days=6)).isoformat(),
+            state.get('user_query', ''), 'weather_only')
 
-        # 안전하게 데이터 추출
-        if hasattr(stp, 'store_current_position') and stp.store_current_position:
-            industry = stp.store_current_position.industry
-        else:
-            industry = "일반"
+    # LLM 실패는 content_agent_node 안에서 고정 가이드로 대체된다
+    result = content_agent_node({
+        "target_store_name": state.get('target_store_name', '가맹점'),
+        "industry": stp.store_current_position.industry,
+        "analysis_context": ctx,
+        "strategy_title": selected.title,
+        "positioning_concept": selected.positioning_concept,
+        "strategy_4p": selected.strategy_4p,
+        "user_query": state.get('user_query', ''),  # 사용자 요청 전달
+        "content_channels": state.get('content_channels') or DEFAULT_CONTENT_CHANNELS,  # 🔥 채널 선택 전달
+        "situation": state.get('situation_context'),
+        "log": []
+    })
 
-        if hasattr(selected, 'strategy_4p'):
-            strategy_4p = selected.strategy_4p
-        elif isinstance(selected, dict):
-            strategy_4p = selected.get('strategy_4p', {})
-        else:
-            strategy_4p = {}
+    content_guide_data = result['content_guide']
 
-        agent_state = {
-            "target_store_name": state.get('target_store_name', '가맹점'),
-            "industry": industry,
-            "strategy_4p": strategy_4p,
-            "targeting_positioning": stp.target_cluster_name if hasattr(stp, 'target_cluster_name') else "타겟 분석",
-            "market_customer_analysis": f"타겟 군집: {stp.target_cluster_name}" if hasattr(stp, 'target_cluster_name') else "",
-            "user_query": state.get('user_query', ''),  # 사용자 요청 전달
-            "selected_channels": state.get('content_channels', ["Instagram", "Naver Blog"]),  # 🔥 채널 선택 전달
-            "log": []
-        }
+    print(f"   ✓ 무드보드: {', '.join(content_guide_data.get('mood_board', []))}")
+    print(f"   ✓ 채널: {len(content_guide_data.get('channels', []))}개")
 
-        result = content_agent_node(agent_state)
+    state['content_guide'] = content_guide_data
 
-        # 🔥 result가 None인 경우 방어
-        if not result or not isinstance(result, dict):
-            raise ValueError(f"content_agent_node가 잘못된 값 반환: {type(result)}")
+    # UI용 텍스트 생성
+    mood_board = content_guide_data.get('mood_board', [])
+    channels_info = content_guide_data.get('channels', [])
 
-        content_guide_data = result.get('content_guide', {})
-
-        print(f"   ✓ 무드보드: {', '.join(content_guide_data.get('mood_board', []))}")
-        print(f"   ✓ 채널: {len(content_guide_data.get('channels', []))}개")
-
-        state['content_guide'] = content_guide_data
-
-        # UI용 텍스트 생성
-        mood_board = content_guide_data.get('mood_board', [])
-        channels_info = content_guide_data.get('channels', [])
-
-        report_text = f"""# 📱 콘텐츠 생성 가이드
+    report_text = f"""# 📱 콘텐츠 생성 가이드
 
 ## 🎨 무드보드
 {', '.join(mood_board)}
@@ -1468,8 +1168,8 @@ def generate_content_guide_node(state: SupervisorState) -> SupervisorState:
 ## 📊 채널별 전략
 
 """
-        for ch in channels_info:
-            report_text += f"""
+    for ch in channels_info:
+        report_text += f"""
 ### {ch['channel_name']}
 - **포스팅 형식**: {ch['post_format']}
 - **게시 빈도**: {ch['posting_frequency']}
@@ -1490,7 +1190,7 @@ def generate_content_guide_node(state: SupervisorState) -> SupervisorState:
 ---
 """
 
-        report_text += f"""
+    report_text += f"""
 ## 🎯 전체 전략
 {content_guide_data.get('overall_strategy', '종합 콘텐츠 전략')}
 
@@ -1498,91 +1198,9 @@ def generate_content_guide_node(state: SupervisorState) -> SupervisorState:
 {chr(10).join(f"• {item}" for item in content_guide_data.get('do_not_list', []))}
 """
 
-        state['final_report'] = report_text
-        state['next'] = END
-        return state
-
-    except Exception as e:
-        print(f"   ⚠️  Content Agent 실패, 폴백 모드: {e}")
-
-        # 폴백: 기본 프롬프트
-        llm = ChatGoogleGenerativeAI(google_api_key=os.environ["GOOGLE_API_KEY"], model=MODEL_NAME, temperature=0.8)
-        selected = state.get('selected_strategy')
-
-        # 포지셔닝 추출
-        if selected and hasattr(selected, 'positioning_concept'):
-            positioning = selected.positioning_concept
-        elif selected and isinstance(selected, dict):
-            positioning = selected.get('positioning_concept', '차별화된 브랜드 경험')
-        else:
-            positioning = "고객 중심의 차별화된 브랜드 경험"
-
-        store_name = state.get('target_store_name', '가맹점')
-
-        # STP 정보 추출
-        stp = state.get('stp_output')
-        if stp and hasattr(stp, 'target_cluster_name'):
-            target_info = f"타겟 군집: {stp.target_cluster_name}"
-        else:
-            target_info = "타겟 고객 분석 중"
-
-        prompt = f"""
-# 📱 SNS 콘텐츠 생성 가이드
-
-## 🎨 무드보드 (3-5개 키워드)
-[예: 밝고 경쾌한, 세련된, 도시적인, 친근한, 전문적인]
-
-## 가맹점: {store_name}
-## 포지셔닝: {positioning}
-## 타겟 정보: {target_info}
-
-## 채널별 콘텐츠 전략
-
-### 1. 인스타그램
-- **포스팅 형식**: [카드뉴스 / 릴스 / 스토리]
-- **시각적 방향**: [촬영 가이드 - 밝은 조명, 클로즈업 등]
-- **게시 빈도**: 주 3회
-- **최적 시간**: 점심(12-14시), 저녁(18-20시)
-
-**카피 예시 (3개)**:
-1. "[실제 사용 가능한 카피 - 이모지 포함]"
-2. "[이벤트 홍보용 카피]"
-3. "[일상 소통용 카피]"
-
-**해시태그 (10개)**:
-#[태그1] #[태그2] #[태그3] #[태그4] #[태그5]...
-
-**콘텐츠 팁**:
-• [구체적인 실행 팁 1]
-• [구체적인 실행 팁 2]
-
-### 2. 네이버 블로그
-- **포스팅 형식**: 후기 / 정보 제공
-- **게시 빈도**: 주 1-2회
-- **SEO 키워드**: [검색 키워드 5개]
-
-**제목 예시**:
-1. "[클릭을 유도하는 제목 1]"
-2. "[SEO 최적화 제목 2]"
-
----
-**작성 가이드**:
-1. 무드보드는 촬영/디자인 가이드로 활용 가능하게
-2. 카피는 복사-붙여넣기 가능한 수준으로 구체적으로
-3. 시각적 방향성은 구체적인 촬영 지침 포함
-"""
-
-        response = llm.invoke(prompt)
-
-        state['content_guide'] = {
-            "summary": response.content.strip(),
-            "mood_board": ["밝고 경쾌한", "세련된", "친근한"],
-            "brand_tone": "친근하고 활기찬",
-            "channels": []
-        }
-        state['final_report'] = response.content.strip()
-        state['next'] = END
-        return state
+    state['final_report'] = report_text
+    state['next'] = END
+    return state
 
 # ============================================================================
 # 7. Graph Construction
@@ -1654,14 +1272,17 @@ def create_super_graph() -> StateGraph:
             "stp_validation_result": None,
             "strategy_cards": [],
             "selected_strategy": None,
+            "recommendation_reason": "",
             "execution_plan": "",
             "next": ""
         }
         result = strategy_team.invoke(strategy_input)
         print(f"[Strategy Team] 완료 - 카드 {len(result.get('strategy_cards', []))}개")
         return {
+            "data_4p_mapped": result.get('data_4p_mapped'),  # 보고서 단계까지 넘긴다
             "strategy_cards": result.get('strategy_cards', []),
             "selected_strategy": result.get('selected_strategy'),
+            "recommendation_reason": result.get('recommendation_reason', ''),
             "execution_plan": result.get('execution_plan', '')
         }
 
@@ -1752,13 +1373,15 @@ def run_marketing_system(
         "situation_context": None,
 
         # 콘텐츠 생성용
-        "content_channels": content_channels or ['instagram', 'naver_blog', 'facebook'],
+        "content_channels": content_channels or DEFAULT_CONTENT_CHANNELS,
 
         # 공통
         "stp_output": None,
         "store_raw_data": None,
+        "data_4p_mapped": None,
         "strategy_cards": [],
         "selected_strategy": None,
+        "recommendation_reason": "",
         "execution_plan": "",
 
         # 출력 형태별
