@@ -48,7 +48,7 @@
     - 문구 수정은 `.j2` 파일에서만 함, 코드는 값과 플래그만 전달
     - 분기(사용자 요청 유무, 날씨/이벤트)는 템플릿 안 `{% if %}` 로 처리
     - 변수 누락 시 빈칸 대신 에러 발생 (`StrictUndefined`)
-    - 점검 : `python agent/prompt/test_prompts.py`
+    - 점검 : `python agent/prompt/test_prompts.py`, `python agent/test_graph.py`(가짜 LLM 으로 그래프 실행 순서와 진행 알림 확인)
 * **LLM 호출 일원화 :** `agent/llm.py` 의 `invoke_structured()` 한 곳으로 통합
     - 자유 텍스트 대신 Pydantic 스키마 객체로 응답 수신 (구조화 출력)
     - 스키마에 맞는 답이 없으면 예외 발생
@@ -351,6 +351,7 @@ NEXT_PUBLIC_AGENT_API=http://localhost:8000 npm run dev   # http://localhost:300
 | 상담 API | Render | 백엔드 코드 수정 시 Render에서 재배포 |
 
 * 배포용 백엔드 주소 : `web/.env.production` 의 `NEXT_PUBLIC_AGENT_API`
+* 배포 순서 : 상담 API 를 먼저, 웹 화면을 나중에. 진행 단계(`stage`)를 주지 않는 이전 API 에 새 화면이 붙으면 상담 중 내내 세 단계가 '대기'로 보인다
 
 ### 5. Streamlit UI (이전 버전, 선택 사항)
 

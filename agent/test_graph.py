@@ -1,0 +1,105 @@
+"""Super Graph 점검. LLM 과 날씨·행사 수집은 가짜로 바꿔 키와 네트워크 없이 돈다(agent/data 의 parquet 은 필요).
+
+    python agent/test_graph.py
+
+확인하는 것: 세 작업 모두 시장 분석팀 → 전략 수립팀 → 출력 순서로 돌고 그 진행이 progress_callback 으로 나간다,
+messages 가 늘지 않는다, 보고서·전술 LLM 이 실패해도 시장 분석과 전략 카드는 남는다, 팀이 빈 결과를 내면 바로 끝난다.
+"""
+import sys
+import types
+import typing
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # agent/ (api/main.py 와 같은 경로)
+
+from pydantic import BaseModel  # noqa: E402
+
+import data_store  # noqa: E402
+import agents.content_agent as ca  # noqa: E402
+import agents.marketing_system as ms  # noqa: E402
+
+
+def fake(tp, name=""):
+    """타입에 맞는 가짜 값. LLM 출력 스키마(Pydantic)를 채우는 데 쓴다."""
+    origin, args = typing.get_origin(tp), typing.get_args(tp)
+    if isinstance(tp, type) and issubclass(tp, BaseModel):
+        return tp(**{n: fake(f.annotation, n) for n, f in tp.model_fields.items()})
+    if origin is typing.Literal:
+        return args[0]
+    if origin in (typing.Union, types.UnionType):  # Optional[X]
+        return fake(next(a for a in args if a is not type(None)), name)
+    if origin is list:
+        return [fake(args[0], name) for _ in range(3)]
+    return {str: f"가짜 {name}", int: 1, float: 1.0, bool: True}[tp]
+
+
+fail_schemas = set()  # 여기 넣은 스키마 이름은 LLM 실패(예외)로 흉내 낸다
+events = []  # progress_callback 으로 나온 (메시지, 단계)
+llm_at = []  # LLM 이 불린 순간의 마지막 진행 메시지
+
+
+def fake_llm(schema, prompt, role, temperature=0.7, system=None):
+    llm_at.append(events[-1][0])
+    if schema.__name__ in fail_schemas:
+        raise RuntimeError("429 RESOURCE_EXHAUSTED (가짜)")
+    return fake(schema)
+
+
+ms.invoke_structured = ca.invoke_structured = fake_llm
+ms._collect_situation = lambda *a, **k: None  # 날씨·행사 API 를 부르지 않는다
+
+# supervisor 에 들어올 때마다 messages 길이를 적는다 (예전에는 1, 2, 4 로 늘었다)
+message_counts = []
+_supervisor = ms.top_supervisor_node
+ms.top_supervisor_node = lambda state: (message_counts.append(len(state["messages"])), _supervisor(state))[1]
+
+STORE_ID = str(data_store.load("store_segmentation_final_re")["가맹점구분번호"].iloc[0])
+TACTIC = dict(target_market_id="성수", period_start="2026-12-07", period_end="2026-12-09")
+
+
+def run(task_type, store_id=STORE_ID, **kw):
+    events.clear(), llm_at.clear()
+    result = ms.run_marketing_system(store_id, "점검가게", task_type=task_type, progress_callback=lambda m, s: events.append((m, s)), **kw)
+    return result, list(events)
+
+
+# 1. 세 작업 모두 두 팀이 실제로 돌고, 시작/완료가 순서대로 콜백에 나간다
+for task_type, out_name, out_key, kw in [("종합_전략_수립", "종합 보고서 작성", "final_report", {}),
+                                         ("상황_전술_제안", "상황 전술 카드 작성", "tactical_card", TACTIC),
+                                         ("콘텐츠_생성_가이드", "콘텐츠 가이드 작성", "content_guide", {})]:
+    message_counts.clear()
+    result, events = run(task_type, **kw)
+    assert [s for _, s in events if s] == ["market", "strategy", "output"], events
+    assert [m for m, _ in events][-6:] == ["시장 분석팀 시작", "시장 분석팀 완료", "전략 수립팀 시작", "전략 수립팀 완료",
+                                           f"{out_name} 시작", f"{out_name} 완료"], events
+    assert result["stp_output"].store_current_position and len(result["strategy_cards"]) == 3 and result[out_key], task_type
+    assert message_counts == [1, 1, 1], message_counts  # supervisor 3번, messages 는 늘지 않는다
+    # 시작 콜백은 그 단계가 돌기 전에 나간다(화면의 진행 중 표시가 여기에 달려 있다). LLM 은 전략·출력 단계에서 한 번씩 불린다
+    assert len(llm_at) == 2 and all(m.endswith("시작") for m in llm_at), llm_at
+
+# 2. 보고서·전술 LLM 이 실패해도 잡은 끝나고, 시장 분석과 전략 카드는 남는다
+fail_schemas.update({"ReportOutput", "TacticalCardOutput"})
+for task_type, out_key, kw in [("종합_전략_수립", "final_report", {}), ("상황_전술_제안", "tactical_card", TACTIC)]:
+    result, events = run(task_type, **kw)
+    assert "만들지 못했어요" in result[out_key] and result["selected_strategy"].title in result[out_key], result[out_key]
+    assert result["stp_output"].store_current_position and len(result["strategy_cards"]) == 3
+    assert events[-1][0].endswith("완료"), events
+fail_schemas.clear()
+
+# 3. 팀이 빈 결과를 내면 supervisor 가 재귀 한도(50)까지 다시 부르지 않고 바로 끝난다
+for store_id, patch, error in [("없는번호", {}, ValueError),
+                               (STORE_ID, {"strategy_4p_agent": lambda state: {**state, "strategy_cards": []}}, RuntimeError)]:
+    saved = {name: getattr(ms, name) for name in patch}
+    for name, fn in patch.items():
+        setattr(ms, name, fn)
+    message_counts.clear()
+    try:
+        run("종합_전략_수립", store_id=store_id)
+        raise AssertionError(f"{error.__name__} 가 나야 한다")
+    except error:
+        assert len(message_counts) <= 2, message_counts  # 같은 팀을 다시 부르지 않았다
+    finally:
+        for name, fn in saved.items():
+            setattr(ms, name, fn)
+
+print("ok")

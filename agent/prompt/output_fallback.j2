@@ -1,0 +1,22 @@
+{#- LLM 호출이 실패했을 때 보고서/전술 카드 자리에 넣는 대체 본문. LLM 프롬프트가 아니다.
+    이미 만들어진 추천 전략 카드를 그대로 보여 주고, 본문을 만들지 못했다고 밝힌다. -#}
+# {{ heading }}
+
+> ⚠️ AI 응답 오류로 {{ what }}을 만들지 못했어요. 아래는 이미 만들어진 추천 전략이에요. 잠시 뒤 다시 실행해 주세요.
+{% if situation_summary %}
+- **상황**: {{ situation_summary }}
+{% endif %}
+## 추천 전략: {{ selected.title }}
+> {{ selected.positioning_concept }}
+{% if recommendation_reason %}
+**추천 이유**: {{ recommendation_reason }}
+{% endif %}
+{%- for key, label in [('product', 'Product'), ('price', 'Price'), ('place', 'Place'), ('promotion', 'Promotion')] %}
+- **{{ label }}**: {{ selected.strategy_4p.get(key, '-') }}
+{%- endfor %}
+- **기대 효과**: {{ selected.expected_outcome }}
+
+## 데이터 근거
+{%- for item in selected.data_evidence %}
+- {{ item }}
+{%- endfor %}

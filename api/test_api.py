@@ -13,7 +13,8 @@ class Card(m.BaseModel):
 
 
 def fake_agent(progress_callback=None, **kw):
-    progress_callback("시작")
+    progress_callback("시장 분석팀 시작", "market")
+    progress_callback("시장 분석팀 완료")  # 단계 없는 메시지는 stage 를 지우지 않는다
     assert kw["task_type"] in m.TASKS.values()
     return {"task_type": kw["task_type"], "query": kw["user_query"], "market": kw.get("target_market_id"),
             "strategy_cards": [Card(title="카드", score=1.5)], "n": np.int64(3), "x": np.float64("nan"), "tactical_card": "**글**"}
@@ -38,7 +39,7 @@ def test_api():
     assert c.post("/intent", json={"text": "비 오는 날 매출"}).json()["task"] == "tactic"
 
     j = wait(c, c.post("/marketing/run", json={"store_id": sid, "task": "strategy", "query": "전략"}).json()["job_id"])
-    assert j["status"] == "done" and j["messages"] == ["시작"], j
+    assert j["status"] == "done" and j["messages"] == ["시장 분석팀 시작", "시장 분석팀 완료"] and j["stage"] == "market", j
     r = j["result"]
     assert r["n"] == 3 and r["x"] is None and r["strategy_cards"][0] == {"title": "카드", "score": 1.5}
 

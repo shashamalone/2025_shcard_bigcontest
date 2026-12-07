@@ -85,9 +85,12 @@ def _run_agent(**kwargs):
 
 
 def _work(job_id: str, kwargs: dict):
-    def progress(message: str):
+    def progress(message: str, stage: Optional[str] = None):
+        # stage: 방금 시작한 단계 키(agent 의 STAGES: market → strategy → output). 화면이 지금 도는 단계를 표시한다
         with _lock:
             JOBS[job_id]["messages"].append(message)
+            if stage:
+                JOBS[job_id]["stage"] = stage
 
     try:
         result = to_json(_run_agent(progress_callback=progress, **kwargs))
@@ -164,7 +167,7 @@ def run(body: RunIn):
     _sweep()
     job_id = uuid.uuid4().hex
     with _lock:
-        JOBS[job_id] = {"status": "running", "task": body.task, "store": store, "started": time.time(), "messages": [], "result": None, "error": None}
+        JOBS[job_id] = {"status": "running", "task": body.task, "store": store, "started": time.time(), "stage": None, "messages": [], "result": None, "error": None}
     _pool.submit(_work, job_id, kwargs)
     return {"job_id": job_id}
 
@@ -177,7 +180,7 @@ def job(job_id: str):
             raise HTTPException(404, "상담 기록을 찾지 못했어요. 서버가 다시 시작됐을 수 있어요. 다시 시작해 주세요.")
         end = j.get("finished") or time.time()
         return {"status": j["status"], "task": j["task"], "store": j["store"], "elapsed": round(end - j["started"], 1),
-                "messages": j["messages"][-20:], "result": j["result"], "error": j["error"]}
+                "stage": j["stage"], "messages": j["messages"][-20:], "result": j["result"], "error": j["error"]}
 
 
 @app.get("/images")

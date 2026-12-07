@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Chart from '../../components/Chart';
 import { Card, Empty, Key, Md, Note, SectionHead, TopBar, plain } from '../../components/ui';
-import { AGENT_API, classify, getImage, getJob, startRun, type Result, type RunInput, type StrategyCard, type TaskKey } from '../../lib/agent';
+import { AGENT_API, classify, getImage, getJob, startRun, type Result, type RunInput, type Stage, type StrategyCard, type TaskKey } from '../../lib/agent';
 import { MOCKS } from '../../lib/agentMock';
 import type { Fig } from '../../lib/charts';
 import { getJSON, type StoreIndex } from '../../lib/data';
@@ -19,19 +19,23 @@ const VIEWS: [View, string, string][] = [
   ['mockup', '목업 버전', '미리 실제 분석 결과를 화면에 보여주는 버전이에요. \n 실제 Agent 실행 시 이렇게 결과가 나와요.'],
 ];
 const SOURCE: Record<Source, string> = { mock: '미리 실행한 결과', live: '방금 실행' };
+// 진행 단계. 에이전트 그래프가 실제로 도는 순서이고 TYPES 의 steps 도 이 순서로 3개다: 시장 분석팀 → 전략 수립팀 → 상담 종류별 출력.
+// 키와 순서는 agent/agents/marketing_system.py 의 STAGES 와 맞춘다
+const STAGES: Stage[] = ['market', 'strategy', 'output'];
+const TEAM_STEPS: [string, string][] = [['시장 분석팀', '비슷한 가게 무리와 우리 가게 위치를 찾아요'], ['전략 수립팀', '매출, 손님 구성을 전략 항목에 맞추고 전략 카드 3장을 만들어요']];
 const TYPES: Record<TaskKey, { name: string; en: string; desc: string; eta: string; etaSec: number; when: string; gives: string[]; tabs: [string, Panel][]; steps: [string, string][] }> = {
   strategy: { name: '종합 전략', en: 'STRATEGY', desc: '시장 분석부터 전략 3가지와 보고서까지', eta: '1분 ~ 1분 30초', etaSec: 90, when: '가게 방향을 처음부터 잡고 싶을 때',
     gives: ['데이터 근거가 붙은 전략 카드 3장과 추천 1개', '비슷한 가게들 속 우리 가게 위치', '실행 계획이 담긴 보고서'],
     tabs: [['전략 카드', 'cards'], ['시장 위치', 'map'], ['최종 보고서', 'report']],
-    steps: [['시장 분석', '비슷한 가게 무리와 우리 가게 위치를 찾아요'], ['가게 데이터 연결', '매출, 손님 구성을 전략 항목에 맞춰요'], ['전략 3가지 작성', '데이터 근거로 전략 카드를 만들어요'], ['보고서 작성', '추천 전략과 실행 계획을 정리해요']] },
+    steps: [...TEAM_STEPS, ['보고서 작성', '추천 전략과 실행 계획을 정리해요']] },
   tactic: { name: '상황 전술', en: 'TACTIC', desc: '날씨나 행사에 맞춘 이번 주 대응', eta: '2분 ~ 2분 30초', etaSec: 150, when: '비, 폭염, 동네 행사에 바로 대응할 때',
     gives: ['날씨, 행사 요약과 이번 주 할 일', '바탕이 된 전략 카드 3장', '우리 가게 위치'],
     tabs: [['상황 전술', 'tactic'], ['전략 카드', 'cards'], ['시장 위치', 'map']],
-    steps: [['시장 분석', '비슷한 가게 무리와 우리 가게 위치를 찾아요'], ['전략 3가지 작성', '데이터 근거로 전략 카드를 만들어요'], ['상황 정보 수집', '날씨 예보와 동네 행사를 찾아요'], ['전술 작성', '이번 주 할 일을 정리해요']] },
+    steps: [...TEAM_STEPS, ['상황 전술 작성', '날씨 예보나 동네 행사를 찾아 이번 주 할 일을 정리해요']] },
   content: { name: '콘텐츠 가이드', en: 'CONTENT', desc: '인스타그램 등 채널별 글과 사진 방향', eta: '1분 ~ 1분 30초', etaSec: 90, when: 'SNS 에 무엇을 올릴지 막막할 때',
     gives: ['브랜드 말투, 대상 손님, 분위기 사진', '채널별 문구와 해시태그(바로 복사)', '올리는 시간, 횟수, 피해야 할 것'],
     tabs: [['콘텐츠 방향', 'content'], ['채널별 가이드', 'channels'], ['보고서', 'report']],
-    steps: [['시장 분석', '비슷한 가게 무리와 우리 가게 위치를 찾아요'], ['전략 작성', '콘텐츠의 바탕이 될 전략을 만들어요'], ['콘텐츠 가이드 작성', '분위기 사진과 채널별 가이드를 만들어요']] },
+    steps: [...TEAM_STEPS, ['콘텐츠 가이드 작성', '분위기 사진과 채널별 가이드를 만들어요']] },
 };
 type Panel = 'cards' | 'map' | 'report' | 'tactic' | 'content' | 'channels';
 const EXAMPLES: [string, TaskKey][] = [['비 오는 날 매출을 높일 방법을 알려줘', 'tactic'], ['인스타그램 콘텐츠 아이디어가 필요해', 'content'], ['우리 가게 마케팅 전략을 처음부터 짜 줘', 'strategy']];
@@ -63,6 +67,7 @@ export default function AgentPage() {
   const [runTask, setRunTask] = useState<TaskKey>('strategy');
   const [runQ, setRunQ] = useState('');
   const [elapsed, setElapsed] = useState(0);
+  const [stage, setStage] = useState<Stage | null>(null);
   const [result, setResult] = useState<Result | null>(null);
   const [error, setError] = useState('');
   const [tab, setTab] = useState(0);
@@ -109,7 +114,7 @@ export default function AgentPage() {
       if (!jid) return;
       try {
         const j = await getJob(jid);
-        setElapsed(j.elapsed);
+        setElapsed(j.elapsed); setStage(j.stage ?? null);
         if (j.status === 'done' && j.result) { setSource('live'); setResult(j.result); setTab(0); setState('result'); }
         if (j.status === 'error') { setError(j.error ?? '분석 중 오류가 났어요.'); setState('idle'); }
       } catch (e) { setError((e as Error).message); setState('idle'); }
@@ -130,7 +135,7 @@ export default function AgentPage() {
       const { job_id } = await startRun(input);
       jobRef.current = job_id;
       setRunTask(t); setGuess(t); setRunQ(typed || (t === 'tactic' ? `${mode === 'weather' ? '날씨' : '행사'} 기준 상황 대응` : TYPES[t].name));
-      setElapsed(0); setResult(null); setState('running');
+      setElapsed(0); setStage(null); setResult(null); setState('running');
     } catch (e) { setError((e as Error).message || 'AI 상담 서버에 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요.'); }
   }
 
@@ -204,7 +209,7 @@ export default function AgentPage() {
 
         <div>
           {state === 'idle' && <Intro onPick={k => { setKind(k); qRef.current?.focus(); }} />}
-          {state === 'running' && <Running task={runTask} elapsed={elapsed} />}
+          {state === 'running' && <Running task={runTask} elapsed={elapsed} stage={stage} />}
           {state === 'result' && result && <ResultView task={runTask} q={runQ} r={result} tab={tab} setTab={setTab} source={source} />}
         </div>
       </div>
@@ -245,10 +250,11 @@ function Intro({ onPick }: { onPick: (k: TaskKey) => void }) {
   );
 }
 
-// 에이전트가 단계별 진행을 알려 주지 않아서 경과 시간과 예상 순서만 보여 준다
-function Running({ task, elapsed }: { task: TaskKey; elapsed: number }) {
+// 지금 도는 단계는 API 가 알려 준다(job.stage). 진행 바는 예상 시간 대비 경과라 단계와 따로 움직인다
+function Running({ task, elapsed, stage }: { task: TaskKey; elapsed: number; stage: Stage | null }) {
   const t = TYPES[task];
   const v = Math.min(0.95, elapsed / t.etaSec);
+  const now = stage ? STAGES.indexOf(stage) : -1; // -1: 첫 단계 전(서버 준비, 앞 상담 대기)
   return (
     <section className="oe-card" aria-live="polite">
       <header className="oe-card__head">
@@ -259,14 +265,15 @@ function Running({ task, elapsed }: { task: TaskKey; elapsed: number }) {
         <div className="oe-progress wide" role="progressbar" aria-label="예상 시간 대비 경과" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(v * 100)}>
           <span className="oe-progress__track"><span className="oe-progress__fill" style={{ '--v': v } as React.CSSProperties} /></span>
         </div>
-        <div className="oe-card__subhead"><p className="label">이런 순서로 진행돼요</p></div>
+        <div className="oe-card__subhead"><p className="label">AI 마케팅 팀 진행 상황</p></div>
         <ol className="oe-ranklist">
           {t.steps.map(([name, what], i) => (
-            <li className="oe-ranklist__item" key={name}><span className="oe-ranklist__no card-title">{i + 1}</span>
-              <div className="oe-ranklist__body"><p className="oe-ranklist__name label">{name}</p><p className="meta oe-muted">{what}</p></div><span /></li>
+            <li className="oe-ranklist__item" key={name} aria-current={i === now ? 'step' : undefined}><span className="oe-ranklist__no card-title">{i + 1}</span>
+              <div className="oe-ranklist__body"><p className="oe-ranklist__name label">{name}</p><p className="meta oe-muted">{what}</p></div>
+              {i < now ? <span className="oe-tag chip">완료</span> : i === now ? <span className="oe-tag oe-tag--good chip">진행 중</span> : <span className="meta oe-muted">대기</span>}</li>
           ))}
         </ol>
-        <Note>{elapsed > t.etaSec * 1.5 ? '평소보다 오래 걸리고 있어요. 조금만 더 기다려 주세요.' : '다른 탭을 보고 와도 괜찮아요. 이 탭만 닫지 말아 주세요.'}</Note>
+        <Note>{elapsed > t.etaSec * 1.5 ? '평소보다 오래 걸리고 있어요. 조금만 더 기다려 주세요.' : now < 0 ? '상담을 준비하고 있어요. 곧 첫 단계가 시작돼요.' : '다른 탭을 보고 와도 괜찮아요. 이 탭만 닫지 말아 주세요.'}</Note>
       </div>
     </section>
   );

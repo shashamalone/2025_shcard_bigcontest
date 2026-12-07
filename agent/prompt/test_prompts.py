@@ -83,4 +83,9 @@ content = render("content_user", has_user_query=False, user_query="", ctx=None, 
 assert "- 가맹점명: 가게" in content and "- Promotion: SNS 홍보 권장" in content and "# 분석 결과" not in content
 assert "# 현재 상황\n성수 이번 주: 우천\n- 우천 신호(강수합 12mm)\n" in content
 
+# 9. LLM 실패 대체 본문: 실패 안내와 추천 전략이 들어가고, 상황 요약은 있을 때만 나온다
+fb = render("output_fallback", heading="⚡ 상황 전술 카드", what="상황 전술", selected=cards[1], recommendation_reason="", situation_summary="성수 이번 주: 우천")
+assert "상황 전술을 만들지 못했어요" in fb and "## 추천 전략: 전략2" in fb and "- **상황**: 성수 이번 주: 우천" in fb and "- **Price**: P" in fb and "추천 이유" not in fb
+assert "**상황**" not in render("output_fallback", heading="보고서", what="보고서 본문", selected=cards[1], recommendation_reason="이유", situation_summary="")
+
 print(f"ok ({len(names)} templates)")

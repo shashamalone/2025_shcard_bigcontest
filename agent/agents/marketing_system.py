@@ -17,9 +17,8 @@ os.environ['TF_CPP_MIN_LOG_LEVEL'] = '3'
 import json
 import pandas as pd
 import numpy as np
-from typing import List, Dict, Any, Optional, TypedDict, Annotated, Sequence, Literal
+from typing import List, Dict, Any, Optional, TypedDict, Literal
 from pathlib import Path
-import operator
 import warnings
 import time
 from datetime import datetime, date, timedelta
@@ -53,6 +52,16 @@ from llm import invoke_structured  # 모든 LLM 호출은 스키마로 고정된
 
 DATA_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data")  # agent/data (실제 로딩은 data_store)
 DEFAULT_CONTENT_CHANNELS = ["Instagram", "Naver Blog"]  # prompt/content_channel.j2 의 채널명과 맞춘다
+
+# Super Graph 노드 → (진행 단계 키, 이름). 단계 키는 progress_callback 의 두 번째 인자로 나가고
+# 화면(web/app/agent/page.tsx 의 STAGES)이 '지금 도는 단계'를 표시할 때 쓴다. 키를 바꾸면 화면도 같이 고친다
+STAGES = {
+    "market_analysis_team": ("market", "시장 분석팀"),
+    "strategy_planning_team": ("strategy", "전략 수립팀"),
+    "generate_comprehensive_report": ("output", "종합 보고서 작성"),
+    "generate_tactical_card": ("output", "상황 전술 카드 작성"),
+    "generate_content_guide": ("output", "콘텐츠 가이드 작성"),
+}
 
 # ============================================================================
 # 1. Data Models
@@ -189,7 +198,8 @@ class TacticalCardOutput(BaseModel):
 
 class MarketAnalysisState(TypedDict):
     """Market Analysis Team State"""
-    messages: Annotated[Sequence[BaseMessage], operator.add]
+    # 누적 리듀서(operator.add)를 쓰지 않는다: 노드가 state 전체를 돌려주므로 노드를 지날 때마다 목록이 2배가 됐다
+    messages: List[BaseMessage]
     target_store_id: str
     target_store_name: str
     current_agent: str
@@ -199,7 +209,7 @@ class MarketAnalysisState(TypedDict):
 
 class StrategyPlanningState(TypedDict):
     """Strategy Planning Team State"""
-    messages: Annotated[Sequence[BaseMessage], operator.add]
+    messages: List[BaseMessage]
     user_query: str  # 🔥 사용자 요청 추가
     task_type: str
     stp_output: STPOutput
@@ -220,7 +230,7 @@ class StrategyPlanningState(TypedDict):
 
 class SupervisorState(TypedDict):
     """Top-Level Supervisor State"""
-    messages: Annotated[Sequence[BaseMessage], operator.add]
+    messages: List[BaseMessage]
     user_query: str
     target_store_id: str
     target_store_name: str
@@ -870,7 +880,7 @@ def strategy_4p_agent(state: StrategyPlanningState) -> StrategyPlanningState:
     )
 
     try:
-        output = invoke_structured(StrategyCardsOutput, prompt, temperature=0.7)
+        output = invoke_structured(StrategyCardsOutput, prompt, role="strategy", temperature=0.7)
         state['llm_raw_strategy_output'] = output.model_dump_json()
 
         strategy_cards = [
@@ -978,8 +988,15 @@ def generate_comprehensive_report_node(state: SupervisorState) -> SupervisorStat
         user_query=user_query,
     )
 
-    report = invoke_structured(ReportOutput, prompt, temperature=0.3)
-    state['final_report'] = render("report_render", report=report, ctx=ctx, selected=selected, recommendation_reason=reason)
+    try:
+        report = invoke_structured(ReportOutput, prompt, role="report", temperature=0.3)
+    except Exception as e:
+        # 여기서 예외가 올라가면 잡 전체가 실패해 이미 만든 시장 분석과 전략 카드까지 잃는다. 보고서 자리에 추천 전략을 넣는다
+        print(f"   ⚠️  보고서 생성 실패 - 추천 전략으로 대체: {e}")
+        state['final_report'] = render("output_fallback", heading="📊 마케팅 종합 전략 보고서", what="보고서 본문",
+                                       selected=selected, recommendation_reason=reason, situation_summary="")
+    else:
+        state['final_report'] = render("report_render", report=report, ctx=ctx, selected=selected, recommendation_reason=reason)
     state['next'] = END
     return state
 
@@ -1107,8 +1124,16 @@ def generate_tactical_card_node(state: SupervisorState) -> SupervisorState:
         pop_mean=weather_details.get('pop_mean', 'N/A'),
     )
 
-    card = invoke_structured(TacticalCardOutput, prompt, temperature=0.7)
-    state['tactical_card'] = render("tactical_render", card=card, ctx=ctx, selected=selected, situation_summary=situation_summary)
+    try:
+        card = invoke_structured(TacticalCardOutput, prompt, role="tactic", temperature=0.7)
+    except Exception as e:
+        # 보고서와 같은 이유: 잡 전체를 잃지 않게 전술 카드 자리에 추천 전략과 수집한 상황을 넣는다
+        print(f"   ⚠️  전술 카드 생성 실패 - 추천 전략으로 대체: {e}")
+        state['tactical_card'] = render("output_fallback", heading="⚡ 상황 전술 카드", what="상황 전술",
+                                        selected=selected, recommendation_reason=state.get('recommendation_reason', ''),
+                                        situation_summary=situation_summary)
+    else:
+        state['tactical_card'] = render("tactical_render", card=card, ctx=ctx, selected=selected, situation_summary=situation_summary)
     state['next'] = END
     return state
 
@@ -1252,6 +1277,10 @@ def create_super_graph() -> StateGraph:
             "next": ""
         }
         result = market_team.invoke(market_input)
+        stp = result.get('stp_output')
+        # 결과가 비면 supervisor 가 이 팀을 재귀 한도까지 다시 부른다(위치가 없으면 전략 팀에서 AttributeError). 여기서 끝낸다
+        if not stp or not stp.store_current_position:
+            raise ValueError(f"가맹점 {s['target_store_id']} 의 시장 분석 결과가 없습니다")
         print(f"[Market Team] 완료")
         return {
             "stp_output": result.get('stp_output'),
@@ -1277,6 +1306,8 @@ def create_super_graph() -> StateGraph:
             "next": ""
         }
         result = strategy_team.invoke(strategy_input)
+        if not result.get('strategy_cards'):  # 시장 팀과 같은 이유: 빈 결과로 supervisor 가 계속 다시 부르지 않게
+            raise RuntimeError("전략 카드가 만들어지지 않았습니다")
         print(f"[Strategy Team] 완료 - 카드 {len(result.get('strategy_cards', []))}개")
         return {
             "data_4p_mapped": result.get('data_4p_mapped'),  # 보고서 단계까지 넘긴다
@@ -1338,16 +1369,20 @@ def run_marketing_system(
     period_end: Optional[str] = None,
     content_channels: Optional[List[str]] = None,
     collect_mode: str = "weather_only",  # "weather_only" 또는 "event_only"
-    progress_callback: Optional[callable] = None  # 🔥 진행 상황 콜백
+    progress_callback: Optional[callable] = None  # 진행 상황 콜백: progress_callback(message, stage)
 ) -> Dict:
-    """마케팅 시스템 실행"""
+    """마케팅 시스템 실행
+
+    progress_callback(message, stage): 팀이 시작하고 끝날 때마다 불린다. stage 는 방금 시작한 단계 키
+    (STAGES: market → strategy → output)이고, 단계가 바뀌지 않는 메시지에서는 None 이다.
+    """
     start_time = time.time()
 
-    def log_progress(message: str):
+    def log_progress(message: str, stage: Optional[str] = None):
         """진행 상황 로그 (콜백 + 콘솔)"""
         print(message)
         if progress_callback:
-            progress_callback(message)
+            progress_callback(message, stage)
 
     log_progress("=" * 80)
     log_progress(f"🚀 Marketing MultiAgent System V2 (Integrated)")
@@ -1398,7 +1433,20 @@ def run_marketing_system(
         "recursion_limit": 50
     }
 
-    final_state = app.invoke(initial_state, config=config)
+    # invoke 대신 stream: 노드가 끝날 때마다 updates 가 온다. supervisor 가 고른 next 가 곧 시작할 단계이고,
+    # 팀/출력 노드의 update 는 그 단계가 끝났다는 뜻이다. 마지막 values 가 invoke 의 반환값과 같은 최종 상태다
+    final_state = initial_state
+    for mode, chunk in app.stream(initial_state, config=config, stream_mode=["updates", "values"]):
+        if mode == "values":
+            final_state = chunk
+            continue
+        for node, update in chunk.items():
+            if node == "supervisor":
+                nxt = (update or {}).get("next")
+                if nxt in STAGES:
+                    log_progress(f"{STAGES[nxt][1]} 시작", STAGES[nxt][0])
+            elif node in STAGES:
+                log_progress(f"{STAGES[node][1]} 완료")
 
     elapsed = time.time() - start_time
     print("\n" + "=" * 80)
