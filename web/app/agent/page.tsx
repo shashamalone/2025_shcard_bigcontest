@@ -43,6 +43,7 @@ const PRIORITY: Record<string, [string, string]> = { high: ['먼저 할 일', 'o
 const P4: [string, string][] = [['product', '상품'], ['price', '가격'], ['place', '장소'], ['promotion', '알리기']];
 const today = () => new Date().toLocaleDateString('sv-SE'); // YYYY-MM-DD (현지 날짜)
 const addDays = (s: string, n: number) => { const d = new Date(`${s}T00:00:00`); d.setDate(d.getDate() + n); return d.toLocaleDateString('sv-SE'); };
+const FORECAST_DAYS = 15; // 날씨 예보 범위(오늘+15일). 서버 규칙은 agent/marketing_helpers.py 의 FORECAST_DAYS, 바꾸면 같이 고친다
 const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
 const pr = (p = '') => PRIORITY[p.toLowerCase()] ?? [p || '우선순위 없음', ''];
 
@@ -61,6 +62,17 @@ export default function AgentPage() {
   const [end, setEnd] = useState(addDays(today(), 7));
   const [situation, setSituation] = useState('');
   const task: TaskKey = kind === 'auto' ? guess : kind;
+  // 알아서 모드: 서버 분류 결과를 먼저 보여 주고(confirmed) 한 번 더 눌러야 실행한다. 글을 고치면 다시 분류한다
+  const [confirmed, setConfirmed] = useState(false);
+  const [pending, setPending] = useState<'' | 'classify' | 'start'>('');
+  const busy = useRef(false); // 두 번 눌러도 분류와 실행이 한 번만 나가게(pending 은 다음 렌더에야 바뀐다)
+  const type = (text: string, t: TaskKey) => { setQ(text); setGuess(t); setConfirmed(false); };
+  const forecastEnd = addDays(today(), FORECAST_DAYS);
+  const maxEnd = mode === 'weather' && forecastEnd < addDays(start, 31) ? forecastEnd : addDays(start, 31);
+  function pickMode(m: 'weather' | 'event') {
+    setMode(m);
+    if (m === 'weather') { if (start > forecastEnd) setStart(forecastEnd); if (end > forecastEnd) setEnd(forecastEnd); }
+  }
 
   // 오른쪽: 상태
   const [state, setState] = useState<'idle' | 'running' | 'result'>('idle');
@@ -88,6 +100,9 @@ export default function AgentPage() {
     setError(''); setSource('mock'); setRunTask(task); setRunQ(`${m.query} · ${m.store.name} · ${m.ran} 실행`); setResult(m.result); setTab(0); setState('result');
   }
   const qRef = useRef<HTMLTextAreaElement>(null);
+  // 왼쪽 상담 요청 패널 접기. 오류 문구는 패널 안에 나오므로 오류가 나면 다시 편다
+  const [open, setOpen] = useState(true);
+  useEffect(() => { if (error) setOpen(true); }, [error]);
 
   useEffect(() => {
     getJSON<StoreIndex[]>('stores.json').then(list => {
@@ -99,10 +114,12 @@ export default function AgentPage() {
   useEffect(() => { setRegion(''); }, [id]);
   useEffect(() => { if (id) history.replaceState(null, '', `?view=${view}`); }, [id, view]);
 
-  // 자유 입력일 때 의도를 짐작한다: 입력 중에는 글자 규칙으로 바로, 시작할 때 API 로 한 번 더 확인
+  // 자유 입력일 때 의도를 짐작한다: 글자 규칙 짐작은 목업 버전과 분류 실패 때만 쓰고, 직접 상담은 API 분류로 확정한다
   const guessLocal = (t: string): TaskKey => (/비|날씨|눈|폭염|축제|행사|이벤트/.test(t) ? 'tactic' : /인스타|콘텐츠|블로그|sns|SNS|해시태그|사진|포스팅/.test(t) ? 'content' : 'strategy');
   const typed = q.trim();
-  const showSituation = task === 'tactic' && (kind === 'tactic' || !!typed);
+  const needConfirm = view === 'result' && kind === 'auto' && !!typed && !confirmed;
+  // 상황 칸은 상담 종류가 정해진 뒤에만: 직접 고름, 서버 분류 확인됨, 목업 버전(글자 규칙 짐작)
+  const showSituation = task === 'tactic' && (kind === 'tactic' || (!!typed && (confirmed || view === 'mockup')));
 
   // 진행 중: 경과 시간과 잡 상태 조회
   useEffect(() => {
@@ -124,19 +141,24 @@ export default function AgentPage() {
   }, [state]);
 
   async function begin() {
-    if (!id || !AGENT_API) return;
-    setError('');
-    let t = task;
-    // 자유 입력은 시작 전에 API 의 의도 분류로 확정한다(실패하면 글자 규칙 짐작 그대로)
-    if (kind === 'auto' && typed) t = await classify(typed).then(r => r.task).catch(() => guess);
-    const input: RunInput = { store_id: id, task: t, query: typed || undefined };
-    if (t === 'tactic') Object.assign(input, { mode, region: region.trim() || undefined, period_start: start, period_end: end, situation: situation.trim() || undefined });
+    if (!id || !AGENT_API || busy.current) return;
+    busy.current = true; setError('');
     try {
+      if (needConfirm) { // 첫 번째 누름: 분류만 한다(실패하면 글자 규칙 짐작)
+        setPending('classify');
+        const t = await classify(typed).then(r => r.task).catch(() => guess);
+        if (qRef.current?.value.trim() === typed) { setGuess(t); setConfirmed(true); } // 기다리는 동안 글이 바뀌었으면 버린다
+        return;
+      }
+      setPending('start');
+      const input: RunInput = { store_id: id, task, query: typed || undefined };
+      if (task === 'tactic') Object.assign(input, { mode, region: region.trim() || undefined, period_start: start, period_end: end, situation: situation.trim() || undefined });
       const { job_id } = await startRun(input);
       jobRef.current = job_id;
-      setRunTask(t); setGuess(t); setRunQ(typed || (t === 'tactic' ? `${mode === 'weather' ? '날씨' : '행사'} 기준 상황 대응` : TYPES[t].name));
+      setRunTask(task); setRunQ(typed || (task === 'tactic' ? `${mode === 'weather' ? '날씨' : '행사'} 기준 상황 대응` : TYPES[task].name));
       setElapsed(0); setStage(null); setResult(null); setState('running');
     } catch (e) { setError((e as Error).message || 'AI 상담 서버에 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요.'); }
+    finally { busy.current = false; setPending(''); }
   }
 
   return (
@@ -163,16 +185,27 @@ export default function AgentPage() {
         </div>
       </header>
 
-      <div className="oe-row ag-row">
+      <div className={`oe-row ag-row${open ? '' : ' ag-row--closed'}`}>
         <section className="oe-card ag-ask" aria-label="상담 요청">
-          <header className="oe-card__head"><div className="oe-card__heading"><h2 className="oe-card__title card-title">상담 요청</h2><p className="oe-card__sub meta">고민을 적거나 종류를 골라요</p></div></header>
-          <div className="oe-card__body">
+          <header className="oe-card__head">
+            {open && <div className="oe-card__heading"><h2 className="oe-card__title card-title">상담 요청</h2><p className="oe-card__sub meta">고민을 적거나 종류를 골라요</p></div>}
+            <div className="oe-card__aside"><button type="button" className="oe-btn oe-btn--outline oe-btn--sm label" aria-expanded={open} aria-controls="ag-ask-body" onClick={() => setOpen(!open)}>{open ? '접기' : '상담 요청 펼치기'}</button></div>
+          </header>
+          <div className="oe-card__body" id="ag-ask-body" style={open ? undefined : { display: 'none' }}>
             <textarea ref={qRef} aria-label="고민 내용" placeholder="예: 비 오는 날 매출을 높일 방법을 알려줘" value={q} maxLength={1000}
-              onChange={e => { setQ(e.target.value); setGuess(guessLocal(e.target.value)); }} />
+              onChange={e => type(e.target.value, guessLocal(e.target.value))} />
             <div className="oe-chips" aria-label="예시 질문">
-              {EXAMPLES.map(([text, t]) => <button key={text} type="button" className="oe-chip chip" onClick={() => { setQ(text); setGuess(t); }}>{text}</button>)}
+              {EXAMPLES.map(([text, t]) => <button key={text} type="button" className="oe-chip chip" onClick={() => type(text, t)}>{text}</button>)}
             </div>
-            {kind === 'auto' && typed && <p className="oe-note body-sm"><span>이 요청은 <Key>{TYPES[guess].name}</Key>(으)로 진행할게요. 바꾸려면 아래에서 골라 주세요.</span></p>}
+            {kind === 'auto' && typed && view === 'mockup' && <p className="oe-note body-sm"><span>이 요청은 <Key>{TYPES[guess].name}</Key>(으)로 진행할게요. 바꾸려면 아래에서 골라 주세요.</span></p>}
+            {kind === 'auto' && typed && view === 'result' && confirmed && (
+              <div className="oe-note body-sm" role="status"><div>
+                <p>이 고민은 <Key>{TYPES[guess].name}</Key> 상담이 맞아 보여요.{guess === 'tactic' ? ' 아래 상황 정보를 확인하고 시작해 주세요.' : ''}</p>
+                <span className="oe-chips" role="group" aria-label="다른 상담으로 바꾸기" style={{ marginTop: 'var(--space-8)' }}>
+                  {(Object.keys(TYPES) as TaskKey[]).filter(k => k !== guess).map(k => <button key={k} type="button" className="oe-chip chip" onClick={() => setKind(k)}>{TYPES[k].name}(으)로 바꾸기</button>)}
+                </span>
+              </div></div>
+            )}
             <fieldset><legend className="label">상담 종류</legend>
               <div className="ag-types body">
                 {([['auto', '알아서 골라 주세요', '적어 주신 내용을 보고 AI가 골라요', ''], ...(Object.entries(TYPES) as [TaskKey, typeof TYPES[TaskKey]][]).map(([k, t]) => [k, t.name, t.desc, t.eta])] as [Kind, string, string, string][]).map(([k, name, desc, eta]) => (
@@ -184,14 +217,15 @@ export default function AgentPage() {
               <fieldset><legend className="label">상황 정보</legend>
                 <div className="ag-fields meta">
                   <span className="oe-chips" role="group" aria-label="상황 기준">
-                    <button type="button" className="oe-chip chip" aria-pressed={mode === 'weather'} onClick={() => setMode('weather')}>날씨 기준</button>
-                    <button type="button" className="oe-chip chip" aria-pressed={mode === 'event'} onClick={() => setMode('event')}>행사 기준</button>
+                    <button type="button" className="oe-chip chip" aria-pressed={mode === 'weather'} onClick={() => pickMode('weather')}>날씨 기준</button>
+                    <button type="button" className="oe-chip chip" aria-pressed={mode === 'event'} onClick={() => pickMode('event')}>행사 기준</button>
                   </span>
                   <label>지역<input value={region} maxLength={50} placeholder={store?.area ?? '예: 성수동'} onChange={e => setRegion(e.target.value)} /></label>
                   <div className="ag-dates">
-                    <label>시작<input type="date" value={start} onChange={e => { setStart(e.target.value); if (e.target.value > end) setEnd(e.target.value); }} /></label>
-                    <label>끝<input type="date" value={end} min={start} max={addDays(start, 31)} onChange={e => setEnd(e.target.value)} /></label>
+                    <label>시작<input type="date" value={start} max={mode === 'weather' ? forecastEnd : undefined} onChange={e => { setStart(e.target.value); if (e.target.value > end) setEnd(e.target.value); }} /></label>
+                    <label>끝<input type="date" value={end} min={start} max={maxEnd} onChange={e => setEnd(e.target.value)} /></label>
                   </div>
+                  {mode === 'weather' && <span>날씨 예보는 {forecastEnd.slice(5).replace('-', '월 ')}일까지 볼 수 있어요</span>}
                   <label>상황 설명 (선택)<textarea rows={2} maxLength={500} placeholder={mode === 'weather' ? '예: 주말에 강한 비 예보' : '예: 근처에서 큰 축제가 열려요'} value={situation} onChange={e => setSituation(e.target.value)} /></label>
                 </div>
               </fieldset>
@@ -199,16 +233,16 @@ export default function AgentPage() {
             {view === 'mockup' ? (
               <button className="oe-btn oe-btn--primary label ag-start" type="button" onClick={showMock} disabled={state === 'running'}>미리 실행한 결과 보기</button>
             ) : (
-              <button className="oe-btn oe-btn--primary label ag-start" type="button" onClick={begin} disabled={!AGENT_API || !id || state === 'running'}>
-                {state === 'running' ? '상담하고 있어요' : AGENT_API ? '직접 상담 시작' : '직접 상담 시작 (서버 준비 중)'}
+              <button className="oe-btn oe-btn--primary label ag-start" type="button" onClick={begin} disabled={!AGENT_API || !id || state === 'running' || !!pending}>
+                {pending === 'classify' ? '고민을 읽고 있어요…' : state === 'running' || pending ? '상담하고 있어요' : !AGENT_API ? '직접 상담 시작 (서버 준비 중)' : needConfirm ? '상담 종류 확인' : '직접 상담 시작'}
               </button>
             )}
-            <p className="meta ag-eta" role="status">{error ? <span className="ag-err">{error}</span> : view === 'mockup' ? `${TYPES[task].name} · ${MOCKS[task].store.name} 가게로 미리 실행한 실제 결과예요` : `${TYPES[task].name} 기준 · 직접 상담은 시간이 걸려요`}</p>
+            <p className="meta ag-eta" role="status">{error ? <span className="ag-err">{error}</span> : view === 'mockup' ? `${TYPES[task].name} · ${MOCKS[task].store.name} 가게로 미리 실행한 실제 결과예요` : pending === 'classify' ? '고민을 읽고 어떤 상담이 맞는지 고르고 있어요' : needConfirm ? '먼저 어떤 상담이 맞는지 확인해요 · 아직 상담을 시작하지 않아요' : `${TYPES[task].name} 기준 · 직접 상담은 시간이 걸려요`}</p>
           </div>
         </section>
 
         <div>
-          {state === 'idle' && <Intro onPick={k => { setKind(k); qRef.current?.focus(); }} />}
+          {state === 'idle' && <Intro onPick={k => { setKind(k); setOpen(true); setTimeout(() => qRef.current?.focus()); }} />}
           {state === 'running' && <Running task={runTask} elapsed={elapsed} stage={stage} />}
           {state === 'result' && result && <ResultView task={runTask} q={runQ} r={result} tab={tab} setTab={setTab} source={source} />}
         </div>

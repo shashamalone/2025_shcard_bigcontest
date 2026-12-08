@@ -83,6 +83,7 @@ a { color: var(--key-text); }
 
 /* ---------- AI 마케팅 상담 (mockup/agent.html v3 에서 옮김) ---------- */
 .ag-row { grid-template-columns: 360px minmax(0, 1fr); }
+.ag-row--closed { grid-template-columns: max-content minmax(0, 1fr); } /* 상담 요청 패널을 접으면 버튼 폭만 남기고 결과를 넓게 */
 .ag-ask { position: sticky; top: var(--space-12); }
 .ag-ask textarea, .ag-fields input, .ag-fields textarea { display: block; width: 100%; padding: var(--space-8) var(--space-12); font: var(--text-body); color: var(--ink);
   background: var(--canvas); border: var(--stroke-1) solid var(--field-border); border-radius: var(--radius-md); resize: vertical; }
