@@ -26,11 +26,8 @@ AGENT_DIR = Path(__file__).resolve().parent.parent / "agent"
 sys.path.insert(0, str(AGENT_DIR))
 load_dotenv(AGENT_DIR.parent / ".env")  # 이미 환경변수가 있으면(배포) 덮지 않는다
 
-import data_store  # noqa: E402  agent/data_store.py
-from marketing_helpers import classify_user_intent, fetch_moodboard_image  # noqa: E402
-
-TASKS = {"strategy": "종합_전략_수립", "tactic": "상황_전술_제안", "content": "콘텐츠_생성_가이드"}
-TASK_KEYS = {v: k for k, v in TASKS.items()}
+# 입력 규칙(작업 종류, 실행 인자, 가맹점 목록)은 agent/marketing_helpers.py 에 있다. 여기서는 부르기만 한다
+from marketing_helpers import TASK_KEYS, build_run_args, classify_user_intent, fetch_moodboard_image, stores  # noqa: E402
 
 app = FastAPI(title="장사친구 AI 마케팅 상담")
 app.add_middleware(
@@ -39,19 +36,6 @@ app.add_middleware(
     allow_methods=["GET", "POST"],
     allow_headers=["Content-Type"],
 )
-
-_stores = None
-
-
-def stores() -> dict:
-    """가맹점구분번호 → {id, name, industry, area}. 처음 한 번만 읽는다."""
-    global _stores
-    if _stores is None:
-        df = data_store.load("store_segmentation_final_re")[["가맹점구분번호", "가맹점명", "업종", "상권"]].dropna(subset=["가맹점구분번호", "가맹점명"])
-        df = df.astype(object).where(df.notna(), None)  # pd.NA, NaN → None
-        _stores = {str(r[0]): {"id": str(r[0]), "name": r[1], "industry": r[2], "area": r[3]} for r in df.itertuples(index=False)}
-    return _stores
-
 
 def to_json(x):
     """에이전트 결과(pydantic, numpy, NaN 섞임)를 JSON 으로 보낼 수 있는 값으로."""
@@ -148,22 +132,10 @@ def run(body: RunIn):
     store = stores().get(body.store_id)
     if not store:
         raise HTTPException(404, "이 가맹점은 AI 상담 자료가 없어요. 다른 가맹점을 골라 주세요.")
-    query = (body.query or "").strip() or None
-    kwargs = {"target_store_id": store["id"], "target_store_name": store["name"], "task_type": TASKS[body.task], "user_query": query}
-    if body.task == "tactic":
-        start = body.period_start or date.today()
-        end = body.period_end or start
-        if end < start or (end - start).days > 31:
-            raise HTTPException(422, "기간은 시작일부터 31일 안으로 골라 주세요.")
-        # Streamlit 화면과 같은 방식: 질문이 없으면 '날씨/이벤트 분석: 상황 설명' 으로 만든다
-        keyword = "날씨" if body.mode == "weather" else "이벤트"
-        situation = (body.situation or "").strip()
-        kwargs.update(
-            target_market_id=(body.region or "").strip() or store["area"] or "성수동",
-            period_start=str(start), period_end=str(end),
-            collect_mode="weather_only" if body.mode == "weather" else "event_only",
-            user_query=query or (f"{keyword} 분석: {situation}" if situation else f"{keyword} 분석"),
-        )
+    try:
+        kwargs = build_run_args(store, **body.model_dump(exclude={"store_id"}))
+    except ValueError as e:
+        raise HTTPException(422, str(e))
     _sweep()
     job_id = uuid.uuid4().hex
     with _lock:
