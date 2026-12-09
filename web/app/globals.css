@@ -64,6 +64,22 @@ a { color: var(--key-text); }
 .jc-more > div { display: grid; gap: var(--space-12); padding-top: var(--space-12); }
 .jc-md { font: var(--text-body-sm); color: var(--ink-secondary); max-width: 46em; }
 .jc-md b { color: var(--ink); }
+/* 마크다운 본문(lib/md.ts 가 만든 태그). 디자인 시스템 리셋이 여백과 목록 점을 지우므로 여기서 다시 준다 */
+:is(.jc-md, .ag-report) > * + * { margin-top: var(--space-12); }
+:is(.jc-md, .ag-report) :is(h3, h4) { color: var(--ink); font: var(--text-label); }
+:is(.jc-md, .ag-report) h3 { font: var(--text-card-title); margin-top: var(--space-24); }
+:is(.jc-md, .ag-report) > :first-child { margin-top: 0; }
+:is(.jc-md, .ag-report) :is(ul, ol) { padding-left: 1.3em; display: grid; gap: var(--space-4); }
+:is(.jc-md, .ag-report) ul { list-style: disc; } :is(.jc-md, .ag-report) ol { list-style: decimal; }
+:is(.jc-md, .ag-report) li > :is(ul, ol) { margin-top: var(--space-4); }
+:is(.jc-md, .ag-report) blockquote { margin: 0; padding: var(--space-8) var(--space-12); border-left: 3px solid var(--key); background: var(--surface-sunken); color: var(--ink); }
+:is(.jc-md, .ag-report) pre { margin: 0; padding: var(--space-12); background: var(--surface-sunken); border-radius: var(--radius-sm); overflow-x: auto; font: var(--text-meta); }
+/* 표: 좁은 화면에서는 표만 가로로 민다 */
+.jc-table { overflow-x: auto; max-width: 100%; }
+.jc-table table { border-collapse: collapse; width: 100%; font: var(--text-body-sm); }
+.jc-table :is(th, td) { padding: var(--space-8) var(--space-12); border-bottom: var(--stroke-1) solid var(--rule); text-align: left; vertical-align: top; color: var(--ink-secondary); }
+.jc-table th { background: var(--surface-sunken); color: var(--ink); font: var(--text-label); white-space: nowrap; }
+.jc-table td:first-child { color: var(--ink); }
 .jc-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-12) var(--space-24); }
 .jc-chart { width: 100%; }
 .jc-foot { color: var(--muted); }
@@ -83,6 +99,7 @@ a { color: var(--key-text); }
 
 /* ---------- AI 마케팅 상담 (mockup/agent.html v3 에서 옮김) ---------- */
 .ag-row { grid-template-columns: 360px minmax(0, 1fr); }
+.ag-row--closed { grid-template-columns: max-content minmax(0, 1fr); } /* 상담 요청 패널을 접으면 버튼 폭만 남기고 결과를 넓게 */
 .ag-ask { position: sticky; top: var(--space-12); }
 .ag-ask textarea, .ag-fields input, .ag-fields textarea { display: block; width: 100%; padding: var(--space-8) var(--space-12); font: var(--text-body); color: var(--ink);
   background: var(--canvas); border: var(--stroke-1) solid var(--field-border); border-radius: var(--radius-md); resize: vertical; }
@@ -117,11 +134,23 @@ a { color: var(--key-text); }
 .ag-mood figure { position: relative; margin: 0; aspect-ratio: 4 / 5; border-radius: var(--radius-md); background: var(--surface-sunken); overflow: hidden; display: flex; align-items: flex-end; padding: var(--space-8); color: var(--ink-tertiary); }
 .ag-mood img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .ag-mood figcaption { position: relative; background: var(--canvas); border-radius: var(--radius-sm); padding: 0 var(--space-6); }
-.ag-report { color: var(--ink-secondary); max-width: 46em; }
+.ag-report { color: var(--ink-secondary); max-width: 56em; }
+.ag-stack { display: grid; gap: var(--space-16); }
+.ag-wx { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-12); }
+.ag-wx p { display: grid; } .ag-wx .meta { color: var(--muted); } .ag-wx .label { color: var(--ink); }
 .ag-report b { color: var(--ink); }
 .ag-clock { display: flex; align-items: baseline; gap: var(--space-8); color: var(--muted); }
 .ag-clock .numeral-md { color: var(--ink); }
 .oe-progress.wide { max-width: none; }
+/* 진행 안내(NoteFeed): 지난 줄은 흐리게, 지금 줄은 진하게 */
+.ag-notes { display: grid; gap: var(--space-6); }
+.ag-notes li { display: grid; grid-template-columns: 3.2em 1fr; gap: var(--space-8); color: var(--muted); animation: ag-note-in .35s ease-out; }
+.ag-notes li .meta { color: var(--muted); font-variant-numeric: tabular-nums; }
+.ag-notes li.is-now { color: var(--ink); }
+.ag-dots::after { content: '…'; display: inline-block; margin-left: 2px; animation: ag-blink 1.2s steps(1) infinite; }
+@keyframes ag-note-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@keyframes ag-blink { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .ag-notes li, .ag-dots::after { animation: none; } }
 .ag-sec { color: var(--ink-secondary); }
 .ag-push { margin-top: auto; color: var(--muted); }
 /* 보기 전환(결과 버전 / 목업 버전)과 마우스를 올리면 뜨는 안내 */
@@ -131,7 +160,8 @@ a { color: var(--key-text); }
 .ag-view button[aria-pressed="true"] { background: var(--canvas); color: var(--ink); }
 .ag-tip { position: absolute; z-index: 6; right: 0; top: calc(100% + var(--space-8)); width: min(300px, calc(100vw - var(--space-32))); padding: var(--space-8) var(--space-12);
   background: var(--ink); color: var(--canvas); border-radius: var(--radius-md); text-align: left; visibility: hidden; opacity: 0; transition: opacity .12s; pointer-events: none; }
-.ag-view__item:hover .ag-tip, .ag-view__item:focus-within .ag-tip { visibility: visible; opacity: 1; }
+/* 클릭으로 생긴 포커스는 안내를 붙잡지 않는다(마우스를 떼면 바로 사라짐). 키보드 포커스에서만 띄운다 */
+.ag-view__item:hover .ag-tip, .ag-view button:focus-visible + .ag-tip { visibility: visible; opacity: 1; }
 .ag-ask .ag-start + .ag-start { margin-top: calc(var(--space-4) * -1); }
 @media (max-width: 900px) {
   .ag-row, .ag-3, .ag-facts { grid-template-columns: minmax(0, 1fr); }

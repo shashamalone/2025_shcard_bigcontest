@@ -1,0 +1,48 @@
+{#- 앞 단계(시장 분석, 4P 매핑) 결과. 4P 전략, 보고서, 전술 카드, 콘텐츠 프롬프트가 include 로 같이 쓴다.
+    ctx 는 marketing_system.build_analysis_context() 가 만든다. -#}
+# 분석 자료 (앞 단계 에이전트 산출물)
+아래 수치만 근거로 쓴다. 여기에 없는 수치(매출액, 고객 수, 객단가 금액 등)는 만들지 않는다.
+
+## 가맹점
+- 이름: {{ ctx.store_name }}
+- 업종: {{ ctx.industry }}
+{%- if ctx.area %}
+- 상권: {{ ctx.area }}
+{%- endif %}
+- 가게 유형: {{ ctx.cluster_name }}{% if ctx.cluster %} — {{ ctx.cluster.characteristics }} (같은 유형 {{ ctx.cluster.store_count }}곳){% endif %}
+{%- if ctx.risk_top_pct is not none %}
+- 폐업 위험: 전체 가맹점 {{ ctx.risk_store_count }}곳 중 위험도 상위 {{ ctx.risk_top_pct }}% (숫자가 작을수록 위험이 크다. 확률이 아니라 순위다.)
+{%- endif %}
+{%- if ctx.bench %}
+
+## 핵심 지표 비교 ({{ ctx.bench.month }} 기준)
+| 지표 | 우리 가게 | {{ ctx.bench.peer_label }} | {% if ctx.bench.past_month %}6개월 전({{ ctx.bench.past_month }}){% else %}6개월 전{% endif %} | 읽는 법 |
+|---|---|---|---|---|
+{%- for m in ctx.bench.metrics %}
+| {{ m.name }} | {{ m.store }} | {{ m.peer or "자료 없음" }} | {{ m.past or "자료 없음" }} | {{ m.note }} |
+{%- endfor %}
+
+## 종합 점수 (0~100점, 대시보드와 같은 식. 종합 등급: {{ ctx.bench.grade }})
+{%- for s in ctx.bench.scores %}
+- {{ s.name }}: 우리 가게 {{ s.store }}점, 전체 평균 {{ s.avg }}점
+{%- endfor %}
+{%- if ctx.bench.features %}
+
+## 상권·경쟁 지표 (비교 대상 안에서 값이 큰 순서로 상위 몇 %인지)
+{%- for f in ctx.bench.features %}
+- {{ f.name }}: {{ f.count }}곳 중 상위 {{ f.top_pct }}% ({{ f.note }})
+{%- endfor %}
+{%- endif %}
+{%- endif %}
+
+## 4P 운영 데이터 (최신 월 기준)
+"구간" 값은 상대 순위 구간이다 (1에 가까울수록 상위, 6이 최하위).
+{%- for p_name, sources in ctx.data_4p.items() %}
+
+### {{ p_name }}
+{%- for s in sources %}
+- {{ s.source }}: {{ s.metrics }}{% if s.insights %} (분류: {{ s.insights }}){% endif %}
+{%- endfor %}
+{%- else %}
+데이터 없음
+{%- endfor %}
