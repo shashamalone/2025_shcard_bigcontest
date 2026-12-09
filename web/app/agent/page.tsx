@@ -30,7 +30,7 @@ const TYPES: Record<TaskKey, { name: string; en: string; desc: string; eta: stri
     steps: [...TEAM_STEPS, ['보고서 작성', '추천 전략과 실행 계획을 정리해요']] },
   tactic: { name: '상황 전술', en: 'TACTIC', desc: '날씨나 행사에 맞춘 이번 주 대응', eta: '2분 ~ 2분 30초', etaSec: 150, when: '비, 폭염, 동네 행사에 바로 대응할 때',
     gives: ['날씨, 행사 요약과 이번 주 할 일', '종합 전략 분석의 전략 카드 3장', '종합 전략 분석의 우리 가게 위치'],
-    tabs: [['상황 전술', 'tactic'], ['전략 카드 (종합 전략)', 'cards'], ['시장 위치 (종합 전략)', 'map']],
+    tabs: [['전략 카드 (종합 전략)', 'cards'], ['상황 전술', 'tactic'], ['시장 위치 (종합 전략)', 'map']],
     steps: [...TEAM_STEPS, ['상황 전술 작성', '날씨 예보나 동네 행사를 찾아 이번 주 할 일을 정리해요']] },
   content: { name: '콘텐츠 가이드', en: 'CONTENT', desc: '인스타그램 등 채널별 글과 사진 방향', eta: '1분 ~ 1분 30초', etaSec: 90, when: 'SNS 에 무엇을 올릴지 막막할 때',
     gives: ['브랜드 말투, 대상 손님, 분위기 사진', '채널별 문구와 해시태그(바로 복사)', '올리는 시간, 횟수, 피해야 할 것'],
