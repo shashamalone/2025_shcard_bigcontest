@@ -76,8 +76,13 @@ def _work(job_id: str, kwargs: dict):
             if stage:
                 JOBS[job_id]["stage"] = stage
 
+    def note(text: str):
+        # 사장님 화면용 진행 안내. 시스템 로그(messages)와 따로 둔다. t 는 상담 시작부터 지난 초
+        with _lock:
+            JOBS[job_id]["notes"].append({"t": round(time.time() - JOBS[job_id]["started"], 1), "text": text})
+
     try:
-        result = to_json(_run_agent(progress_callback=progress, **kwargs))
+        result = to_json(_run_agent(progress_callback=progress, note_callback=note, **kwargs))
         update = {"status": "done", "result": result}
     except Exception as e:  # 화면에는 일반 문구, 자세한 내용은 서버 로그
         print(f"[job {job_id}] 실패: {e!r}")
@@ -139,7 +144,7 @@ def run(body: RunIn):
     _sweep()
     job_id = uuid.uuid4().hex
     with _lock:
-        JOBS[job_id] = {"status": "running", "task": body.task, "store": store, "started": time.time(), "stage": None, "messages": [], "result": None, "error": None}
+        JOBS[job_id] = {"status": "running", "task": body.task, "store": store, "started": time.time(), "stage": None, "messages": [], "notes": [], "result": None, "error": None}
     _pool.submit(_work, job_id, kwargs)
     return {"job_id": job_id}
 
@@ -152,7 +157,7 @@ def job(job_id: str):
             raise HTTPException(404, "상담 기록을 찾지 못했어요. 서버가 다시 시작됐을 수 있어요. 다시 시작해 주세요.")
         end = j.get("finished") or time.time()
         return {"status": j["status"], "task": j["task"], "store": j["store"], "elapsed": round(end - j["started"], 1),
-                "stage": j["stage"], "messages": j["messages"][-20:], "result": j["result"], "error": j["error"]}
+                "stage": j["stage"], "messages": j["messages"][-20:], "notes": j["notes"], "result": j["result"], "error": j["error"]}
 
 
 @app.get("/images")

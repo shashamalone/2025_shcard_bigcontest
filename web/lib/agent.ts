@@ -24,7 +24,9 @@ export type Result = {
 };
 // 진행 단계 키. 지금 도는 단계를 API 가 job.stage 로 알려 준다(agent/agents/marketing_system.py 의 STAGES). 첫 단계 전에는 null
 export type Stage = 'market' | 'strategy' | 'output';
-export type Job = { status: 'running' | 'done' | 'error'; task: TaskKey; stage: Stage | null; elapsed: number; result: Result | null; error: string | null };
+// 사장님 화면용 진행 안내(agent 의 note_callback). t 는 상담 시작부터 지난 초. 시스템 로그(messages)와 따로 온다
+export type ProgressNote = { t: number; text: string };
+export type Job = { status: 'running' | 'done' | 'error'; task: TaskKey; stage: Stage | null; elapsed: number; result: Result | null; error: string | null; notes?: ProgressNote[] };
 export type RunInput = { store_id: string; task: TaskKey; query?: string; mode?: 'weather' | 'event'; region?: string; period_start?: string; period_end?: string; situation?: string };
 
 async function call<T>(path: string, body?: object): Promise<T> {

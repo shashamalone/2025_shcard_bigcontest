@@ -14,8 +14,9 @@ class Card(m.BaseModel):
     score: float
 
 
-def fake_agent(progress_callback=None, **kw):
+def fake_agent(progress_callback=None, note_callback=None, **kw):
     progress_callback("시장 분석팀 시작", "market")
+    note_callback("우리 가게 숫자를 비교했어요")
     progress_callback("시장 분석팀 완료")  # 단계 없는 메시지는 stage 를 지우지 않는다
     assert kw["task_type"] in h.TASKS.values()
     return {"task_type": kw["task_type"], "query": kw["user_query"], "market": kw.get("target_market_id"),
@@ -42,6 +43,7 @@ def test_api():
 
     j = wait(c, c.post("/marketing/run", json={"store_id": sid, "task": "strategy", "query": "전략"}).json()["job_id"])
     assert j["status"] == "done" and j["messages"] == ["시장 분석팀 시작", "시장 분석팀 완료"] and j["stage"] == "market", j
+    assert [n["text"] for n in j["notes"]] == ["우리 가게 숫자를 비교했어요"] and j["notes"][0]["t"] >= 0, j["notes"]  # 화면용 안내는 로그와 따로
     r = j["result"]
     assert r["n"] == 3 and r["x"] is None and r["strategy_cards"][0] == {"title": "카드", "score": 1.5}
 

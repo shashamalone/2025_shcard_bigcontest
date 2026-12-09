@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Chart from '../../components/Chart';
 import { Card, Empty, Key, Md, Note, SectionHead, TopBar, plain } from '../../components/ui';
-import { AGENT_API, classify, getImage, getJob, startRun, type Result, type RunInput, type Situation, type Stage, type StrategyCard, type TaskKey } from '../../lib/agent';
+import { AGENT_API, classify, getImage, getJob, startRun, type ProgressNote, type Result, type RunInput, type Situation, type Stage, type StrategyCard, type TaskKey } from '../../lib/agent';
 import { MOCKS } from '../../lib/agentMock';
 import type { Fig } from '../../lib/charts';
 import { getJSON, type StoreIndex } from '../../lib/data';
@@ -80,6 +80,7 @@ export default function AgentPage() {
   const [runQ, setRunQ] = useState('');
   const [elapsed, setElapsed] = useState(0);
   const [stage, setStage] = useState<Stage | null>(null);
+  const [notes, setNotes] = useState<ProgressNote[]>([]);
   const [result, setResult] = useState<Result | null>(null);
   const [error, setError] = useState('');
   const [tab, setTab] = useState(0);
@@ -131,7 +132,7 @@ export default function AgentPage() {
       if (!jid) return;
       try {
         const j = await getJob(jid);
-        setElapsed(j.elapsed); setStage(j.stage ?? null);
+        setElapsed(j.elapsed); setStage(j.stage ?? null); setNotes(j.notes ?? []);
         if (j.status === 'done' && j.result) { setSource('live'); setResult(j.result); setTab(0); setState('result'); }
         if (j.status === 'error') { setError(j.error ?? '분석 중 오류가 났어요.'); setState('idle'); }
       } catch (e) { setError((e as Error).message); setState('idle'); }
@@ -156,7 +157,7 @@ export default function AgentPage() {
       const { job_id } = await startRun(input);
       jobRef.current = job_id;
       setRunTask(task); setRunQ(typed || (task === 'tactic' ? `${mode === 'weather' ? '날씨' : '행사'} 기준 상황 대응` : TYPES[task].name));
-      setElapsed(0); setStage(null); setResult(null); setState('running');
+      setElapsed(0); setStage(null); setNotes([]); setResult(null); setState('running');
     } catch (e) { setError((e as Error).message || 'AI 상담 서버에 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요.'); }
     finally { busy.current = false; setPending(''); }
   }
@@ -243,7 +244,7 @@ export default function AgentPage() {
 
         <div>
           {state === 'idle' && <Intro onPick={k => { setKind(k); setOpen(true); setTimeout(() => qRef.current?.focus()); }} />}
-          {state === 'running' && <Running task={runTask} elapsed={elapsed} stage={stage} />}
+          {state === 'running' && <Running task={runTask} elapsed={elapsed} stage={stage} notes={notes} />}
           {state === 'result' && result && <ResultView task={runTask} q={runQ} r={result} tab={tab} setTab={setTab} source={source} />}
         </div>
       </div>
@@ -285,7 +286,35 @@ function Intro({ onPick }: { onPick: (k: TaskKey) => void }) {
 }
 
 // 지금 도는 단계는 API 가 알려 준다(job.stage). 진행 바는 예상 시간 대비 경과라 단계와 따로 움직인다
-function Running({ task, elapsed, stage }: { task: TaskKey; elapsed: number; stage: Stage | null }) {
+// 서버의 안내는 단계가 끝날 때 몇 줄씩 한꺼번에 온다. 읽을 수 있게 한 줄씩 차례로 보여 준다
+const NOTE_GAP_MS = 2200;
+const NOTE_KEEP = 6;  // 화면에 남기는 최근 안내 줄 수
+
+function NoteFeed({ notes }: { notes: ProgressNote[] }) {
+  const [shown, setShown] = useState(0);
+  useEffect(() => {
+    if (shown >= notes.length) return;
+    const t = setTimeout(() => setShown(n => n + 1), shown === 0 ? 0 : NOTE_GAP_MS);
+    return () => clearTimeout(t);
+  }, [shown, notes.length]);
+  const visible = notes.slice(0, shown);
+  if (!visible.length) return null;
+  const from = Math.max(0, visible.length - NOTE_KEEP);
+  return (
+    <>
+      <div className="oe-card__subhead"><p className="label">지금 하고 있는 일</p><p className="meta">{visible.length}가지 확인</p></div>
+      <ol className="ag-notes body-sm" aria-live="polite">
+        {visible.slice(from).map((n, i, arr) => (
+          <li key={from + i} className={i === arr.length - 1 ? 'is-now' : undefined}>
+            <span className="meta">{clock(n.t)}</span><span>{plain(n.text)}{i === arr.length - 1 && <span className="ag-dots" aria-hidden="true" />}</span>
+          </li>
+        ))}
+      </ol>
+    </>
+  );
+}
+
+function Running({ task, elapsed, stage, notes }: { task: TaskKey; elapsed: number; stage: Stage | null; notes: ProgressNote[] }) {
   const t = TYPES[task];
   const v = Math.min(0.95, elapsed / t.etaSec);
   const now = stage ? STAGES.indexOf(stage) : -1; // -1: 첫 단계 전(서버 준비, 앞 상담 대기)
@@ -307,6 +336,7 @@ function Running({ task, elapsed, stage }: { task: TaskKey; elapsed: number; sta
               {i < now ? <span className="oe-tag chip">완료</span> : i === now ? <span className="oe-tag oe-tag--good chip">진행 중</span> : <span className="meta oe-muted">대기</span>}</li>
           ))}
         </ol>
+        <NoteFeed notes={notes} />
         <Note>{elapsed > t.etaSec * 1.5 ? '평소보다 오래 걸리고 있어요. 조금만 더 기다려 주세요.' : now < 0 ? '상담을 준비하고 있어요. 곧 첫 단계가 시작돼요.' : '다른 탭을 보고 와도 괜찮아요. 이 탭만 닫지 말아 주세요.'}</Note>
       </div>
     </section>

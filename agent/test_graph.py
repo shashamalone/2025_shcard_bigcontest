@@ -36,6 +36,7 @@ def fake(tp, name=""):
 fail_schemas = set()  # 여기 넣은 스키마 이름은 LLM 실패(예외)로 흉내 낸다
 events = []  # progress_callback 으로 나온 (메시지, 단계)
 llm_at = []  # LLM 이 불린 순간의 마지막 진행 메시지
+notes = []  # note_callback 으로 나온 사장님 화면용 안내
 
 
 def fake_llm(schema, prompt, role, temperature=0.7, system=None, used=None):
@@ -72,7 +73,9 @@ TACTIC = dict(target_market_id="성수", period_start="2026-12-07", period_end="
 
 def run(task_type, store_id=STORE_ID, **kw):
     events.clear(), llm_at.clear()
-    result = ms.run_marketing_system(store_id, "점검가게", task_type=task_type, progress_callback=lambda m, s: events.append((m, s)), **kw)
+    notes.clear()
+    result = ms.run_marketing_system(store_id, "점검가게", task_type=task_type, progress_callback=lambda m, s: events.append((m, s)),
+                                     note_callback=notes.append, **kw)
     return result, list(events)
 
 
@@ -89,6 +92,9 @@ for task_type, out_name, out_key, kw in [("종합_전략_수립", "종합 보고
     assert message_counts == [1, 1, 1], message_counts  # supervisor 3번, messages 는 늘지 않는다
     # 시작 콜백은 그 단계가 돌기 전에 나간다(화면의 진행 중 표시가 여기에 달려 있다). LLM 은 전략·출력 단계에서 한 번씩 불린다
     assert len(llm_at) == 2 and all(m.endswith("시작") for m in llm_at), llm_at
+    # 화면용 안내: 단계마다 실제 값으로 나오고, 시스템 로그 말투(팀 시작/완료)는 섞이지 않는다
+    assert any("개 유형으로 나눴어요" in n or "한 무리로 보고" in n for n in notes) and any("전략 카드 3장을 만들었어요" in n for n in notes), notes
+    assert notes[-1].startswith("결과를 정리했어요") and not any("팀 시작" in n for n in notes), notes
     # 화면이 그리는 구조화 결과와 모델 기록이 함께 나온다
     assert result["models"] == ["가짜모델"] * 2, result["models"]
     if task_type == "상황_전술_제안":  # 화면이 전술 본문 위에 보여 주는 상황 요약
@@ -126,6 +132,19 @@ except ValueError:
     pass
 assert not ms._has_query("Analyze 다른이름", "가게") and ms._has_query("단골 늘리기", "가게")
 ms.invoke_structured = fake_llm
+
+# 2-2. 비교 문구: 손님 구성은 많다/적다, 성과는 강점/보완, 순위는 상위 n% 로 읽는다. 날짜는 사장님 말로
+bench = dict(peer_label="같은 업종 10곳 평균", month="2024-12", scores=[dict(name="고객 충성도", store=15, avg=31), dict(name="사업 안정성", store=77, avg=71)],
+             metrics=[dict(name="직장 손님 비율", store="50.0%", peer="3.3%", note=""),
+                      dict(name="상권 내 매출 순위", store="57.6%", peer="28.5%", note="상위 몇 %인지, 작을수록 좋다"),
+                      dict(name="재방문 손님 비중", store="10.9%", peer="25.2%", note="높을수록 단골이 많다")])
+lines = ms.bench_highlights(bench)
+assert lines[0] == "직장 손님 비율 50.0% — 같은 업종 10곳 평균 3.3%보다 많아요", lines
+assert "상권 내 매출 순위 상위 57.6% — 같은 업종 10곳 평균(상위 28.5%)보다 뒤처져요" in lines, lines
+assert "재방문 손님 비중 10.9% — 같은 업종 10곳 평균 25.2%보다 낮아서 보완이 필요해요" in lines, lines
+assert lines[-1].startswith("6가지 경영 점수 중 '사업 안정성'이 가장 강하고"), lines
+assert ms._period("2026-12-12", "2026-12-13") == "12월 12일~13일" and ms._period("2026-12-31", "2027-01-02") == "12월 31일~1월 2일"
+assert ms._month("2024-12") == "2024년 12월"
 
 # 3. 팀이 빈 결과를 내면 supervisor 가 재귀 한도(50)까지 다시 부르지 않고 바로 끝난다
 for store_id, patch, error in [("없는번호", {}, ValueError),

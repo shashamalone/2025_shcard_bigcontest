@@ -142,6 +142,15 @@ a { color: var(--key-text); }
 .ag-clock { display: flex; align-items: baseline; gap: var(--space-8); color: var(--muted); }
 .ag-clock .numeral-md { color: var(--ink); }
 .oe-progress.wide { max-width: none; }
+/* 진행 안내(NoteFeed): 지난 줄은 흐리게, 지금 줄은 진하게 */
+.ag-notes { display: grid; gap: var(--space-6); }
+.ag-notes li { display: grid; grid-template-columns: 3.2em 1fr; gap: var(--space-8); color: var(--muted); animation: ag-note-in .35s ease-out; }
+.ag-notes li .meta { color: var(--muted); font-variant-numeric: tabular-nums; }
+.ag-notes li.is-now { color: var(--ink); }
+.ag-dots::after { content: '…'; display: inline-block; margin-left: 2px; animation: ag-blink 1.2s steps(1) infinite; }
+@keyframes ag-note-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@keyframes ag-blink { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .ag-notes li, .ag-dots::after { animation: none; } }
 .ag-sec { color: var(--ink-secondary); }
 .ag-push { margin-top: auto; color: var(--muted); }
 /* 보기 전환(결과 버전 / 목업 버전)과 마우스를 올리면 뜨는 안내 */

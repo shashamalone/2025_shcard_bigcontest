@@ -179,6 +179,7 @@ class MarketAnalysisState(TypedDict):
 class StrategyPlanningState(TypedDict):
     """Strategy Planning Team State"""
     messages: List[BaseMessage]
+    notify: Any  # 사장님 화면용 진행 안내 함수(run_marketing_system 의 note). 없으면 None
     user_query: str  # 🔥 사용자 요청 추가
     task_type: str
     stp_output: STPOutput
@@ -223,6 +224,7 @@ class SupervisorState(TypedDict):
     recommendation_reason: str
 
     models_used: List[str]  # 실제로 답한 모델 이름. 대체 모델로 넘어갔는지 화면에 알린다
+    notify: Any  # 사장님 화면용 진행 안내 함수(run_marketing_system 의 note). 없으면 None
     situation_future: Any  # 시장 분석·전략 수립과 동시에 도는 상황 수집(Future). 출력 노드가 결과를 꺼낸다
 
     # 출력 형태별
@@ -715,6 +717,11 @@ def stp_validation_agent(state: StrategyPlanningState) -> StrategyPlanningState:
                     print(f"      - {p_type}: {source_count}개 데이터 소스")
                 else:
                     print(f"      - {p_type}: 타입 오류 ({type(p_data)})")
+            bench = data_4p.get('benchmarks')
+            if bench:
+                _note(state, f"{_month(bench['month'])} 자료로 우리 가게 숫자를 {bench['peer_label']}, 6개월 전과 나란히 놓고 비교했어요")
+                for line in bench_highlights(bench):
+                    _note(state, line)
 
         except Exception as e:
             print(f"   ⚠️  4P 매핑 실패: {e}")
@@ -813,6 +820,74 @@ def _generate_fallback_cards(stp: STPOutput, data_4p_summary: Dict, evidence: Li
 
     return cards
 
+def _month(ym: str) -> str:
+    """'2024-12' → '2024년 12월'."""
+    y, _, m = (ym or "").partition("-")
+    return f"{y}년 {int(m)}월" if m.isdigit() else ym
+
+
+def _period(start: Optional[str], end: Optional[str]) -> str:
+    """'2026-12-12', '2026-12-13' → '12월 12일~13일'. 달이 다르면 끝에도 달을 붙인다."""
+    try:
+        a, b = date.fromisoformat(start), date.fromisoformat(end or start)
+    except (TypeError, ValueError):
+        return f"{start or ''}~{end or ''}"
+    if a == b:
+        return f"{a.month}월 {a.day}일"
+    return f"{a.month}월 {a.day}일~" + (f"{b.day}일" if a.month == b.month else f"{b.month}월 {b.day}일")
+
+
+def _note(state, text: str):
+    """사장님 화면에 진행 안내 한 줄. 시스템 로그가 아니라 '지금 무엇을 보고 무엇을 정하는지'를 쓴다."""
+    fn = state.get('notify') if state else None
+    if fn:
+        fn(text)
+
+
+def _num(v) -> Optional[float]:
+    """'29.8%' 같은 값을 숫자로. 못 읽으면 None."""
+    m = re.match(r"-?\d+(?:\.\d+)?", str(v or ""))
+    return float(m.group()) if m else None
+
+
+# 많고 적음이 곧 좋고 나쁨인 지표. 손님 구성(거주, 직장, 유동, 배달 비중)은 성격이라 많다/적다로만 말한다
+_PERFORMANCE = {"재방문 손님 비중", "업종 평균 대비 매출"}
+
+
+def _compare_line(m: Dict, mine: float, peer: float, peer_label: str) -> str:
+    """비교표 한 행을 사장님 말로."""
+    if "순위" in m['name']:  # 순위 비율은 작을수록 좋다
+        return f"{m['name']} 상위 {m['store']} — {peer_label}(상위 {m['peer']})보다 {'앞서요' if mine < peer else '뒤처져요'}"
+    if m['name'] in _PERFORMANCE:
+        return f"{m['name']} {m['store']} — {peer_label} {m['peer']}보다 {'높아서 강점이에요' if mine > peer else '낮아서 보완이 필요해요'}"
+    return f"{m['name']} {m['store']} — {peer_label} {m['peer']}보다 {'많아요' if mine > peer else '적어요'}"
+
+
+def bench_highlights(bench: Optional[Dict], n: int = 3) -> List[str]:
+    """비교표에서 같은 업종 평균과 차이가 큰 지표 n개와 6가지 경영 점수의 강점·약점을 사장님 말로.
+
+    순위 지표(작을수록 좋다)는 방향을 뒤집어 읽는다.
+    """
+    if not bench:
+        return []
+    rows = []
+    for m in bench.get('metrics', []):
+        mine, peer = _num(m.get('store')), _num(m.get('peer'))
+        if mine is None or not peer:
+            continue
+        rows.append((abs(mine - peer) / peer, m, mine, peer))
+    lines = [_compare_line(m, mine, peer, bench['peer_label']) for _, m, mine, peer in sorted(rows, key=lambda r: -r[0])[:n]]
+    scores = sorted(bench.get('scores', []), key=lambda x: x['store'] - x['avg'])
+    if scores:
+        weak, strong = scores[0], scores[-1]
+        if strong['store'] > strong['avg']:
+            lines.append(f"6가지 경영 점수 중 '{strong['name']}'이 가장 강하고({strong['store']}점, 평균 {strong['avg']}점), "
+                         f"'{weak['name']}'이 가장 약해요({weak['store']}점, 평균 {weak['avg']}점)")
+        else:
+            lines.append(f"6가지 경영 점수 중 '{weak['name']}'이 평균과 가장 차이가 커요({weak['store']}점, 평균 {weak['avg']}점)")
+    return lines
+
+
 def _has_query(user_query: Optional[str], store_name: str) -> bool:
     """사장님이 직접 쓴 요청이 있는가. 기본 쿼리 "Analyze <가맹점명>"은 요청이 아니다."""
     # 전략 팀은 시장 데이터의 가게 이름을 쓰고 기본 쿼리는 입력받은 이름으로 만들어져 둘이 다를 수 있다. 머리말로 가린다
@@ -851,7 +926,7 @@ def _too_few(output: BaseModel) -> List[str]:
             if isinstance(getattr(output, name, None), list) and len(getattr(output, name)) < n]
 
 
-def _generate(schema, prompt: str, role: str, temperature: float, used: List[str]):
+def _generate(schema, prompt: str, role: str, temperature: float, used: List[str], state=None):
     """전략 카드용. LLM 한 번 + 필요하면 재작성 한 번. 근거 칸에 자료에 없는 수치가 나오거나 카드 수가 모자라면 지적을 붙여 다시 받는다.
 
     재작성은 한 번뿐이다(시간 한도). 재작성 결과에도 문제가 남으면 로그만 남기고 그대로 쓴다.
@@ -870,6 +945,7 @@ def _generate(schema, prompt: str, role: str, temperature: float, used: List[str
             short and f"항목 수가 모자랍니다: {', '.join(short)}.",
             "나머지 내용은 유지합니다."]))
     print(f"   ↻ 재작성 요청: {feedback}")
+    _note(state, "근거로 쓴 숫자가 자료와 맞는지 다시 확인하고 고쳐 쓰고 있어요")
     try:
         retry = invoke_structured(schema, f"{prompt}\n\n# 수정 요청\n{feedback}", role=role, temperature=temperature, used=used)
     except Exception as e:
@@ -904,7 +980,8 @@ def strategy_4p_agent(state: StrategyPlanningState) -> StrategyPlanningState:
 
     try:
         used = []
-        output = _generate(StrategyCardsOutput, prompt, role="strategy", temperature=0.7, used=used)
+        _note(state, "이 차이 가운데 가장 시급한 과제 3가지를 골라, 메뉴·가격·판매 채널·홍보 네 방향으로 전략 카드를 쓰고 있어요")
+        output = _generate(StrategyCardsOutput, prompt, role="strategy", temperature=0.7, used=used, state=state)
         state['models_used'] = used
         state['llm_raw_strategy_output'] = output.model_dump_json()
 
@@ -1138,6 +1215,17 @@ def generate_tactical_card_node(state: SupervisorState) -> SupervisorState:
         user_query=user_query,
         weather=weather if has_weather else None,
     )
+    period = _period(state.get('period_start'), state.get('period_end'))
+    if has_weather:
+        _note(state, f"{state.get('target_market_id')} {period} 예보를 확인했어요. 기온 {weather['tmin']:.0f}~{weather['tmax']:.0f}°C"
+                     + (f", 강수확률 평균 {weather['pop_mean']:.0f}%" if weather.get('pop_mean') is not None else "")
+                     + f", 예상 강수량 {weather['rain_mm']}mm")
+    elif has_events:
+        _note(state, f"{state.get('target_market_id')} 근처 행사 {len(signals)}건을 찾았어요: "
+                     + ", ".join(sig.get('description', '')[:30] for sig in signals[:3]))
+    else:
+        _note(state, "이번 기간 날씨·행사 정보를 찾지 못해 가게 자료 중심으로 전술을 짤게요")
+    _note(state, "이 상황에서 손님 흐름이 어떻게 달라질지 따져 보고, 이번 기간 할 일 3가지와 예산을 정리하고 있어요")
     # 화면의 "이번 기간 상황" 칸. LLM 이 실패해도 수집한 상황은 보여 준다
     state['situation'] = {"summary": situation_summary, "weather": weather if has_weather else None,
                       "signals": [{"title": sig.get('description'), "url": (sig.get('details') or {}).get('url')} for sig in signals],
@@ -1323,6 +1411,7 @@ def create_super_graph() -> StateGraph:
             "target_market_id": s.get("target_market_id"),
             "period_start": s.get("period_start"),
             "period_end": s.get("period_end"),
+            "notify": s.get("notify"),
             "current_agent": "",
             "strategy_cards": [],
             "selected_strategy": None,
@@ -1383,6 +1472,47 @@ def create_super_graph() -> StateGraph:
 # 8. Main Execution
 # ============================================================================
 
+def _stage_note(node: str, state: Dict, note) -> None:
+    """단계가 시작할 때 사장님 화면에 알릴 말."""
+    selected = state.get('selected_strategy')
+    title = f"'{selected.title}' 전략" if selected else "추천 전략"  # 조사는 '전략'에 붙인다(제목 끝 글자에 따라 을/를이 바뀌지 않게)
+    text = {
+        "market_analysis_team": "같은 업종 가게들의 생존 기간, 경쟁 강도, 매출 흐름 자료를 모아 비슷한 가게끼리 묶고 있어요",
+        "strategy_planning_team": "우리 가게의 손님 구성, 재방문, 배달 비중, 매출 순위를 같은 업종 평균과 비교하고 있어요",
+        "generate_comprehensive_report": f"{title}을 바탕으로 보고서를 쓰고 있어요. 현황 진단 → 타깃 고객 → 메뉴·가격·채널·홍보 실행안 → 월별 로드맵 순서예요",
+        "generate_tactical_card": f"{title}을 바탕으로, 이번 기간 날씨와 행사를 반영한 상황 전술을 짜고 있어요",
+        "generate_content_guide": f"{title}에 맞춰 가게 분위기 키워드와 채널별 글·해시태그를 만들고 있어요",
+    }.get(node)
+    if text:
+        note(text)
+
+
+def _done_note(node: str, update: Dict, note) -> None:
+    """단계가 끝났을 때 사장님 화면에 알릴 말. 그 단계에서 실제로 나온 값을 쓴다."""
+    if node == "market_analysis_team" and update.get('stp_output'):
+        stp = update['stp_output']
+        pos = stp.store_current_position
+        total = sum(c.store_count for c in stp.cluster_profiles)
+        if len(stp.cluster_profiles) > 1:
+            note(f"{pos.industry} 가게 {total:,}곳을 운영 특성이 비슷한 {len(stp.cluster_profiles)}개 유형으로 나눴어요")
+            mine = next((c for c in stp.cluster_profiles if c.cluster_name == pos.cluster_name), None)
+            note(f"우리 가게는 '{pos.cluster_name}' 유형에 가까워요" + (f" (같은 유형 {mine.store_count:,}곳)" if mine else ""))
+        else:
+            note(f"{pos.industry} 가게는 {total:,}곳으로 적어서, 업종 전체를 한 무리로 보고 비교할게요")
+        raw = update.get('store_raw_data') or stp.store_raw_data
+        risk = (raw.raw_features if raw else {}).get('risk_top_pct')
+        if risk is not None:
+            note(f"폐업 위험 순위는 전체 가맹점 중 상위 {risk:.0f}%예요. 위험이 큰 편이라 지금 손님을 지키는 방향을 먼저 볼게요" if risk <= 20
+                 else f"폐업 위험 순위는 전체 가맹점 중 상위 {risk:.0f}%로 큰 편이 아니에요. 성장 쪽 전략도 함께 볼게요")
+    elif node == "strategy_planning_team" and update.get('strategy_cards'):
+        cards = update['strategy_cards']
+        note("전략 카드 " + str(len(cards)) + "장을 만들었어요: " + " / ".join(c.title for c in cards))
+        if update.get('selected_strategy'):
+            note(f"가장 먼저 할 전략으로 '{update['selected_strategy'].title}' 카드를 골랐어요")
+    elif node in ("generate_comprehensive_report", "generate_tactical_card", "generate_content_guide"):
+        note("결과를 정리했어요. 곧 화면에 보여 드릴게요")
+
+
 def run_marketing_system(
     target_store_id: str,
     target_store_name: str,
@@ -1393,7 +1523,8 @@ def run_marketing_system(
     period_end: Optional[str] = None,
     content_channels: Optional[List[str]] = None,
     collect_mode: str = "weather_only",  # "weather_only" 또는 "event_only"
-    progress_callback: Optional[callable] = None  # 진행 상황 콜백: progress_callback(message, stage)
+    progress_callback: Optional[callable] = None,  # 진행 상황 콜백: progress_callback(message, stage)
+    note_callback: Optional[callable] = None,  # 사장님 화면용 진행 안내: note_callback(text). 단계 안에서 무엇을 보고 정하는지
 ) -> Dict:
     """마케팅 시스템 실행
 
@@ -1401,6 +1532,10 @@ def run_marketing_system(
     (STAGES: market → strategy → output)이고, 단계가 바뀌지 않는 메시지에서는 None 이다.
     """
     start_time = time.time()
+
+    def note(text: str):  # 화면 전용. 콘솔 로그에는 찍지 않는다
+        if note_callback:
+            note_callback(text)
 
     def log_progress(message: str, stage: Optional[str] = None):
         """진행 상황 로그 (콜백 + 콘솔)"""
@@ -1443,6 +1578,7 @@ def run_marketing_system(
         "recommendation_reason": "",
         "models_used": [],
         "situation_future": None,
+        "notify": note,
 
         # 출력 형태별
         "final_report": "",
@@ -1471,8 +1607,10 @@ def run_marketing_system(
                 nxt = (update or {}).get("next")
                 if nxt in STAGES:
                     log_progress(f"{STAGES[nxt][1]} 시작", STAGES[nxt][0])
+                    _stage_note(nxt, final_state, note)
             elif node in STAGES:
                 log_progress(f"{STAGES[node][1]} 완료")
+                _done_note(node, update or {}, note)
 
     elapsed = time.time() - start_time
     print("\n" + "=" * 80)
