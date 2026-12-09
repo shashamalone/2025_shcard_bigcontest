@@ -7,14 +7,20 @@ export type StrategyCard = { title: string; positioning_concept: string; strateg
 export type Cluster = { cluster_name: string; characteristics: string; store_count: number; pc1_mean: number; pc2_mean: number };
 export type Stp = {
   cluster_profiles: Cluster[];
-  pc_axis_interpretation: Record<string, { interpretation: string }>;
+  pc_axis_interpretation: Record<string, { interpretation: string; top_features?: { 설명?: string; 속성: string }[] }>;
   store_current_position: { cluster_name: string; pc1_score: number; pc2_score: number } | null;
 };
 export type Channel = { channel_name: string; post_format: string; visual_direction: string[]; copy_examples: string[]; hashtags: string[]; posting_frequency: string; best_time: string; content_tips: string[] };
 export type ContentGuide = { target_audience?: string; brand_tone?: string | string[]; mood_board?: string[]; mood_board_en?: string[]; channels?: Channel[]; overall_strategy?: string; do_not_list?: string[] };
+// 상황 전술이 수집한 이번 기간 상황(agent/agents/marketing_system.py 의 state['situation']). 미리 실행한 결과(agentMock)에는 없다
+export type Situation = {
+  summary: string; period: [string | null, string | null]; signals: { title: string; url?: string | null }[];
+  weather: { temp_mean: number; tmin: number; tmax: number; pop_mean: number | null; rain_mm: number } | null;
+};
 export type Result = {
   stp_output: Stp | null; strategy_cards: StrategyCard[]; selected_strategy: StrategyCard | null;
   final_report: string; tactical_card: string | null; content_guide: ContentGuide | null;
+  situation?: Situation | null; models?: string[];
 };
 // 진행 단계 키. 지금 도는 단계를 API 가 job.stage 로 알려 준다(agent/agents/marketing_system.py 의 STAGES). 첫 단계 전에는 null
 export type Stage = 'market' | 'strategy' | 'output';

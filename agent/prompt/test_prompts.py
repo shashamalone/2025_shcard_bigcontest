@@ -26,25 +26,28 @@ except jinja2.UndefinedError:
 assert render("content_channel", channel="없는채널") == render("content_channel", channel="Instagram")
 assert "네이버 블로그" in render("content_channel", channel="Naver Blog")
 
-# 4. 분석 결과 블록: 값이 있는 경우와 비어 있는 경우 (marketing_system.build_analysis_context 의 반환 모양)
+# 4. 분석 자료 블록: 값이 있는 경우와 비어 있는 경우 (marketing_system.build_analysis_context 의 반환 모양)
+bench = dict(month="2024-12", past_month="2024-06", peer_label="같은 업종 40곳 평균", grade="양호",
+             metrics=[dict(name="재방문 손님 비중", store="10.9%", peer="25.2%", past=None, note="높을수록 단골이 많다")],
+             scores=[dict(name="고객 충성도", store=15, avg=31)],
+             features=[dict(name="경쟁 강도", value="0.96", top_pct=51, count=40, note="클수록 주변 경쟁이 세다")])
 ctx = dict(
     store_name="가게", industry="카페", area="성수",
-    axes=[dict(name="PC1", score=1.234, interpretation="생존 vs 이탈", features="생존개월수(0.56)"),
-          dict(name="PC2", score=-1.0, interpretation="매출 vs 적합도", features="")],
     cluster_name="군집A", cluster=NS(characteristics="성장률 높음", store_count=12),
-    competitors=[dict(store_name="옆집", cluster="군집A", distance=0.2)],
-    white_space=NS(pc1_coord=1.0, pc2_coord=2.0, opportunity_score=0.5),
-    risk_top_pct=12.3, risk_store_count=4185,
-    data_4p={"Product": [dict(source="운영 데이터", metrics="재방문율 22.2%", insights="만족도 중간")]},
+    risk_top_pct=12.3, risk_store_count=4185, bench=bench,
+    data_4p={"Product": [dict(source="운영 데이터", metrics="재방문율 22.2%", insights="배달_의존도 높음")]},
 )
-empty_ctx = dict(ctx, area=None, cluster=None, competitors=[], white_space=None, risk_top_pct=None, data_4p={})
+empty_ctx = dict(ctx, area=None, cluster=None, risk_top_pct=None, bench=None, data_4p={})
 
 block = render("strategy_4p", ctx=ctx, has_user_query=False, user_query="")
-for must in ("PC1 점수 1.23: 생존 vs 이탈 (주요 요인: 생존개월수(0.56))", "군집A — 성장률 높음 (매장 12곳)", "옆집 (군집A, 거리 0.2)",
-             "위험도 상위 12.3%", "### Product", "재방문율 22.2% → 판단: 만족도 중간"):
+for must in ("군집A — 성장률 높음 (같은 유형 12곳)", "위험도 상위 12.3%", "## 핵심 지표 비교 (2024-12 기준)",
+             "| 재방문 손님 비중 | 10.9% | 25.2% | 자료 없음 | 높을수록 단골이 많다 |", "- 고객 충성도: 우리 가게 15점, 전체 평균 31점",
+             "- 경쟁 강도: 40곳 중 상위 51%", "### Product", "재방문율 22.2% (분류: 배달_의존도 높음)"):
     assert must in block, must
+assert "PC1" not in block.split("# 작성 순서")[0] and "# 사장님 요청" not in block  # 분석 용어는 자료에 싣지 않는다
 empty_block = render("strategy_4p", ctx=empty_ctx, has_user_query=True, user_query="20대 타겟")
-assert "데이터 없음" in empty_block and "폐업 위험" not in empty_block.split("# 작성 원칙")[0] and "20대 타겟" in empty_block
+assert "데이터 없음" in empty_block and "폐업 위험:" not in empty_block and "핵심 지표 비교 (" not in empty_block
+assert '# 사장님 요청\n"20대 타겟"' in empty_block
 
 # 5. 보고서 프롬프트: 카드 3장이 모두 들어가고 추천 카드가 표시된다
 cards = [NS(card_id=i, title=f"전략{i}", priority="High", positioning_concept="컨셉", expected_outcome="효과", data_evidence=["지표 1%"],
@@ -52,35 +55,31 @@ cards = [NS(card_id=i, title=f"전략{i}", priority="High", positioning_concept=
 report_prompt = render("report", ctx=ctx, cards=cards, selected=cards[1], recommendation_reason="이유", has_user_query=False, user_query="")
 assert all(f"## 카드 {i}: 전략{i}" in report_prompt for i in (1, 2, 3)) and report_prompt.count("← 추천") == 2  # 카드 표시 + 지침 문구
 
-# 6. 보고서 렌더: 목차가 고정으로 나온다
-report = NS(summary="요약", diagnosis=["진단"], stp_interpretation="해석", alternatives=["대안"], risks=["주의"],
-            recommended_strategy=NS(product="P", price="P", place="P", promotion="P"),
-            action_plan=[NS(action="쿠폰", timing="1주차", kpi="재방문율")])
-md = render("report_render", report=report, ctx=empty_ctx, selected=cards[1], recommendation_reason="")
-headings = [line for line in md.split("\n") if line.startswith("## ")]
-assert headings == ["## 1. 요약", "## 2. 가맹점 개요", "## 3. 현황 진단", "## 4. 시장 내 위치 해석", "## 5. 추천 전략: 전략2",
-                    "## 6. 대안 전략", "## 7. 실행 계획", "## 8. 리스크와 주의점", "## 9. 데이터 근거"], headings
+# 6. 보고서·전술·전략 프롬프트 모두 두 가지 규칙(정확한 근거, 구체적인 제안)을 싣고, 보고서 구성은 모델에게 맡긴다
+assert "구성, 목차, 분량, 표와 도식은 당신이 가장 좋다고 판단하는 대로" in report_prompt
+for text in (report_prompt, block):
+    assert "근거는 정확하게" in text and "제안은 매우 구체적으로" in text
 
-# 7. 상황 전술 카드: 날씨/이벤트/사용자 요청 분기, 렌더에서 예산 합계
-base = dict(ctx=ctx, selected=cards[0], situation_summary="요약", signals_text="시그널", citations_text="출처",
-            user_query="폭염 대응", temp_mean=30, pop_mean=10)
-weather = render("tactical_card", **base, has_weather=True, has_events=False, has_user_query=False)
-assert "날씨 기반 전략" in weather and "이벤트 중심 전략" not in weather
-assert "기온 30°C" in weather and "폭염 대응" not in weather
+# 7. 상황 전술 카드: 날씨/행사/사용자 요청 분기, 렌더에서 예산 합계
+base = dict(ctx=ctx, selected=cards[0], situation_summary="요약", signals_text="- 시그널", citations_text="- 출처", user_query="폭염 대응")
+wx = dict(temp_mean=30, tmin=24, tmax=33, pop_mean=10, rain_mm=0.0)
+weather = render("tactical_card", **base, has_weather=True, has_events=False, has_user_query=False, weather=wx)
+assert "평균 기온 30°C (최저 24°C, 최고 33°C), 강수확률 평균 10%" in weather and "위 예보 수치를 그대로 반영" in weather and "근거는 정확하게" in weather
+assert "폭염 대응" not in weather and "시작 전·진행 중" not in weather
 
-events_query = render("tactical_card", **base, has_weather=False, has_events=True, has_user_query=True)
-assert "이벤트 중심 전략" in events_query and '**"폭염 대응"**' in events_query and "기온 30°C" not in events_query
+events_query = render("tactical_card", **base, has_weather=False, has_events=True, has_user_query=True, weather=None)
+assert "시작 전·진행 중" in events_query and '# 사장님 요청\n"폭염 대응"' in events_query and "평균 기온" not in events_query
+nothing = render("tactical_card", **dict(base, signals_text="", citations_text=""), has_weather=False, has_events=False, has_user_query=False, weather=None)
+assert "수집된 날씨·행사 정보가 없다" in nothing and "주요 신호:" not in nothing
 
-card = NS(headline="한 줄", expected_sales="a", expected_new_customers="b", expected_revisit="c",
-          actions=[NS(name=f"액션{i}", how="h", store_basis="s", situation_link="l", expected_effect="e", budget_manwon=10 * i) for i in (1, 2, 3)])
-assert "**총 예산**: 60만원" in render("tactical_render", card=card, ctx=ctx, selected=cards[0], situation_summary="요약")
+assert "비용이 적게 드는 액션을 우선" in weather and "비용이 적게 드는 액션을 우선" not in render("tactical_card", **dict(base, ctx=empty_ctx), has_weather=False, has_events=False, has_user_query=False, weather=None)
 
 # 8. 콘텐츠 프롬프트: 분석 결과가 없어도(단독 실행) 렌더된다
 content = render("content_user", has_user_query=False, user_query="", ctx=None, store_name="가게", industry="카페",
                  strategy_title="", positioning_concept="", strategy_4p={}, targeting="", market_analysis="",
                  situation_summary="성수 이번 주: 우천", situation_signals=["우천 신호(강수합 12mm)"],
                  selected_channels=["Instagram"], channel_templates_str="{}")
-assert "- 가맹점명: 가게" in content and "- Promotion: SNS 홍보 권장" in content and "# 분석 결과" not in content
+assert "- 가맹점명: 가게" in content and "- Promotion: SNS 홍보 권장" in content and "# 분석 자료" not in content
 assert "# 현재 상황\n성수 이번 주: 우천\n- 우천 신호(강수합 12mm)\n" in content
 
 # 9. LLM 실패 대체 본문: 실패 안내와 추천 전략이 들어가고, 상황 요약은 있을 때만 나온다

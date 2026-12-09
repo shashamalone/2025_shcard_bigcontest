@@ -68,12 +68,12 @@ def build_run_args(store: dict, task: str, query: Optional[str] = None, mode: st
     last = today + timedelta(days=FORECAST_DAYS)
     if mode == "weather" and end > last:
         raise ValueError(f"날씨 예보는 {last:%m월 %d일}까지만 볼 수 있어요. 끝 날짜를 당겨 주세요.")
-    keyword = "날씨" if mode == "weather" else "이벤트"
     situation = (situation or "").strip()
     if query and situation:
         query = f"{query} (상황: {situation})"  # 고민 내용이 있어도 상황 설명을 버리지 않는다
-    elif not query:
-        query = f"{keyword} 분석: {situation}" if situation else f"{keyword} 분석"
+    else:
+        # 둘 다 비면 None 이다. "날씨 분석" 같은 자동 문구를 넣으면 프롬프트가 사용자 요청으로 읽고 전략까지 그쪽으로 휜다
+        query = query or situation or None
     args.update(
         target_market_id=(region or "").strip() or store.get("area") or DEFAULT_MARKET,  # 입력한 지역 → 가게 상권 → 기본 상권
         period_start=str(start), period_end=str(end),

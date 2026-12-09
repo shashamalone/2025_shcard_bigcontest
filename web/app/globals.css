@@ -64,6 +64,22 @@ a { color: var(--key-text); }
 .jc-more > div { display: grid; gap: var(--space-12); padding-top: var(--space-12); }
 .jc-md { font: var(--text-body-sm); color: var(--ink-secondary); max-width: 46em; }
 .jc-md b { color: var(--ink); }
+/* 마크다운 본문(lib/md.ts 가 만든 태그). 디자인 시스템 리셋이 여백과 목록 점을 지우므로 여기서 다시 준다 */
+:is(.jc-md, .ag-report) > * + * { margin-top: var(--space-12); }
+:is(.jc-md, .ag-report) :is(h3, h4) { color: var(--ink); font: var(--text-label); }
+:is(.jc-md, .ag-report) h3 { font: var(--text-card-title); margin-top: var(--space-24); }
+:is(.jc-md, .ag-report) > :first-child { margin-top: 0; }
+:is(.jc-md, .ag-report) :is(ul, ol) { padding-left: 1.3em; display: grid; gap: var(--space-4); }
+:is(.jc-md, .ag-report) ul { list-style: disc; } :is(.jc-md, .ag-report) ol { list-style: decimal; }
+:is(.jc-md, .ag-report) li > :is(ul, ol) { margin-top: var(--space-4); }
+:is(.jc-md, .ag-report) blockquote { margin: 0; padding: var(--space-8) var(--space-12); border-left: 3px solid var(--key); background: var(--surface-sunken); color: var(--ink); }
+:is(.jc-md, .ag-report) pre { margin: 0; padding: var(--space-12); background: var(--surface-sunken); border-radius: var(--radius-sm); overflow-x: auto; font: var(--text-meta); }
+/* 표: 좁은 화면에서는 표만 가로로 민다 */
+.jc-table { overflow-x: auto; max-width: 100%; }
+.jc-table table { border-collapse: collapse; width: 100%; font: var(--text-body-sm); }
+.jc-table :is(th, td) { padding: var(--space-8) var(--space-12); border-bottom: var(--stroke-1) solid var(--rule); text-align: left; vertical-align: top; color: var(--ink-secondary); }
+.jc-table th { background: var(--surface-sunken); color: var(--ink); font: var(--text-label); white-space: nowrap; }
+.jc-table td:first-child { color: var(--ink); }
 .jc-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-12) var(--space-24); }
 .jc-chart { width: 100%; }
 .jc-foot { color: var(--muted); }
@@ -118,7 +134,10 @@ a { color: var(--key-text); }
 .ag-mood figure { position: relative; margin: 0; aspect-ratio: 4 / 5; border-radius: var(--radius-md); background: var(--surface-sunken); overflow: hidden; display: flex; align-items: flex-end; padding: var(--space-8); color: var(--ink-tertiary); }
 .ag-mood img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .ag-mood figcaption { position: relative; background: var(--canvas); border-radius: var(--radius-sm); padding: 0 var(--space-6); }
-.ag-report { color: var(--ink-secondary); max-width: 46em; }
+.ag-report { color: var(--ink-secondary); max-width: 56em; }
+.ag-stack { display: grid; gap: var(--space-16); }
+.ag-wx { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-12); }
+.ag-wx p { display: grid; } .ag-wx .meta { color: var(--muted); } .ag-wx .label { color: var(--ink); }
 .ag-report b { color: var(--ink); }
 .ag-clock { display: flex; align-items: baseline; gap: var(--space-8); color: var(--muted); }
 .ag-clock .numeral-md { color: var(--ink); }

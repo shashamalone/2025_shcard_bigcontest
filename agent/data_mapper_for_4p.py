@@ -7,6 +7,7 @@ import pandas as pd
 from typing import Dict, Optional
 from pathlib import Path
 import os
+from functools import lru_cache
 
 DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")  # agent/data (실제 로딩은 data_store)
 
@@ -83,6 +84,36 @@ def _latest_row(df: pd.DataFrame, store_id: str) -> Optional[pd.Series]:
     return row
 
 
+MIN_PEERS = 5  # 같은 업종이 이보다 적으면 평균에 뜻이 없어 전체 가맹점과 비교한다
+# (표시 이름, 월별 데이터 컬럼, 읽는 법)
+BENCH_COLS = [
+    ("재방문 손님 비중", "재방문 고객 비중", "높을수록 단골이 많다"),
+    ("신규 손님 비중", "신규 고객 비중", "높을수록 새 손님 유입이 많다"),
+    ("배달 매출 비중", "배달매출금액 비율", "배달 기록이 없으면 빠진다"),
+    ("거주 손님 비율", "거주 이용 고객 비율", ""),
+    ("직장 손님 비율", "직장 이용 고객 비율", ""),
+    ("유동 손님 비율", "유동인구 이용 고객 비율", ""),
+    ("업종 평균 대비 매출", "동일 업종 매출금액 비율", "100% 가 업종 평균"),
+    ("업종 내 매출 순위", "동일 업종 내 매출 순위 비율", "상위 몇 %인지, 작을수록 좋다"),
+    ("상권 내 매출 순위", "동일 상권 내 매출 순위 비율", "상위 몇 %인지, 작을수록 좋다"),
+]
+FEATURE_COLS = [
+    ("경쟁 강도", "comp_intensity", "클수록 주변 경쟁이 세다"),
+    ("상권 점포 교체율", "market_churn_rate_4w", "클수록 가게가 자주 바뀌는 상권"),
+    ("고객층 적합도", "customer_fit_score", "클수록 상권 손님과 잘 맞는다"),
+    ("매출 성장률(최근 4주)", "Δsales_4w", "클수록 성장세"),
+    ("매출 변동성(최근 4주)", "sales_volatility_4w", "클수록 매출이 들쭉날쭉"),
+]
+
+
+@lru_cache(maxsize=1)
+def _score_reference():
+    """6축 전체 평균과 등급 경계. 8만 행 계산이라 프로세스에서 한 번만 한다."""
+    import data_store
+    import store_metrics as sm
+    return sm.reference(data_store.load("통합_제공데이터"))
+
+
 def _pct(value, digits: int = 1) -> str:
     """0~1 비율을 퍼센트 문자열로. 결측이면 '데이터 없음'."""
     return "데이터 없음" if pd.isna(value) else f"{value:.{digits}%}"
@@ -100,36 +131,23 @@ class DataLoaderFor4P:
         self.ds2 = None  # 가맹점 월별 이용정보
         self.ds3 = None  # 가맹점 월별 고객정보
         self.df_final = None  # 가맹점 개요·분석 지표
+        self.monthly = None  # 월별 통합 데이터(업종 포함). 업종 평균과 추세 계산용
 
     def load_all(self):
-        """전체 데이터 로드 - 여러 인코딩 시도"""
+        """전체 데이터 로드. 못 읽은 파일은 빈 표로 둔다(그 지표만 빠진다)."""
         # 인코딩 폴백·parquet·원격 다운로드·프로세스 캐시는 data_store가 처리
         import data_store
 
-        try:
-            for attr, name in (("ds2", "store_monthly_sales_operations"),
-                               ("ds3", "store_monthly_customer_profile"),
-                               ("df_final", "store_analysis_features")):
-                try:
-                    setattr(self, attr, data_store.load(name))
-                except Exception as e:
-                    print(f"   ⚠️ {name} 로드 실패: {e}")
-
-            # 로드 실패한 파일 체크
-            if self.ds2 is None:
-                self.ds2 = pd.DataFrame()
-            if self.ds3 is None:
-                self.ds3 = pd.DataFrame()
-            if self.df_final is None:
-                self.df_final = pd.DataFrame()
-
-            print("✅ 4P 전략용 데이터 로드 완료")
-
-        except Exception as e:
-            print(f"⚠️  데이터 로드 실패: {e}")
-            self.ds2 = pd.DataFrame()
-            self.ds3 = pd.DataFrame()
-            self.df_final = pd.DataFrame()
+        for attr, name in (("ds2", "store_monthly_sales_operations"),
+                           ("ds3", "store_monthly_customer_profile"),
+                           ("df_final", "store_analysis_features"),
+                           ("monthly", "통합_제공데이터")):
+            try:
+                setattr(self, attr, data_store.load(name))
+            except Exception as e:
+                print(f"   ⚠️ {name} 로드 실패: {e}")
+                setattr(self, attr, pd.DataFrame())
+        print("✅ 4P 전략용 데이터 로드 완료")
 
 # ============================================================================
 # 3. 4P 데이터 매퍼
@@ -164,8 +182,6 @@ class DataMapperFor4P:
                 "metrics": {
                     "배달_매출_비율": _pct(delivery),
                     "객단가_구간": row.get('객단가 구간', 'N/A'),
-                    # 취소율 구간은 방향(1구간이 높은 취소율인지)이 명세에서 확인되지 않아 판정 없이 원값만 넘긴다
-                    "취소율_구간": row.get('취소율 구간', 'N/A'),
                     "매출건수_구간": row.get('매출건수 구간', 'N/A')
                 },
                 "insights": {
@@ -326,14 +342,10 @@ class DataMapperFor4P:
                 })
 
             # 주 고객 연령/성별 분석
-            demographics = {
-                "남성_20대": row.get('남성 20대이하 고객 비중'),
-                "남성_30대": row.get('남성 30대 고객 비중'),
-                "남성_40대": row.get('남성 40대 고객 비중'),
-                "여성_20대": row.get('여성 20대이하 고객 비중'),
-                "여성_30대": row.get('여성 30대 고객 비중'),
-                "여성_40대": row.get('여성 40대 고객 비중')
-            }
+            # 50·60대를 빼면 중장년 손님이 많은 가게의 주 타겟이 틀린다
+            demographics = {f"{sex}_{age}": row.get(f'{sex} {col} 고객 비중')
+                            for sex in ('남성', '여성')
+                            for age, col in (('20대', '20대이하'), ('30대', '30대'), ('40대', '40대'), ('50대', '50대'), ('60대', '60대이상'))}
             demographics = {k: v for k, v in demographics.items() if not pd.isna(v)}
 
             if demographics:
@@ -397,10 +409,58 @@ class DataMapperFor4P:
         }
         return message_map.get(demo, "품질과 가치")
 
+    def get_benchmarks(self, store_id: str) -> Optional[Dict]:
+        """우리 가게 값을 같은 업종 평균, 6개월 전 값과 나란히 놓는다. 월별 데이터에 가게가 없으면 None.
+
+        6축 점수는 대시보드와 같은 식(store_metrics)을 써서 화면과 보고서의 판정이 어긋나지 않게 한다.
+        """
+        df = self.loader.monthly
+        if df is None or df.empty:
+            return None
+        rows = df[df['가맹점구분번호'] == store_id].sort_values('기준년월')
+        if rows.empty:
+            return None
+        last = rows.iloc[-1]
+        past = rows.iloc[-7] if len(rows) >= 7 else None
+        same_month = df[df['기준년월'] == last['기준년월']]
+        peers = same_month[same_month['업종'] == last['업종']]
+        peer_label = f"같은 업종 {len(peers)}곳 평균"
+        if len(peers) < MIN_PEERS:
+            peers, peer_label = same_month, f"전체 가맹점 {len(same_month)}곳 평균 (같은 업종이 {MIN_PEERS}곳 미만)"
+
+        def fmt(v):
+            v = pd.to_numeric(v, errors='coerce')
+            return None if pd.isna(v) else f"{v:.1f}%"
+
+        metrics = [{"name": name, "store": fmt(last.get(col)), "peer": fmt(pd.to_numeric(peers[col], errors='coerce').mean()),
+                    "past": fmt(past.get(col)) if past is not None else None, "note": note}
+                   for name, col, note in BENCH_COLS if col in df.columns and fmt(last.get(col))]
+
+        # 분석 지표: 같은 업종 안에서 값이 큰 순으로 상위 몇 %인지 (단위가 제각각이라 순위로 읽는다)
+        features = []
+        f = self.loader.df_final
+        me = f[f['가맹점구분번호'] == store_id] if f is not None and not f.empty else pd.DataFrame()
+        if not me.empty:
+            group = f[f['업종'] == me.iloc[0]['업종']]
+            if len(group) < MIN_PEERS:
+                group = f
+            for name, col, note in FEATURE_COLS:
+                v = me.iloc[0].get(col)
+                if col in f.columns and not pd.isna(v):
+                    features.append({"name": name, "value": f"{v:.2f}", "top_pct": round(float((group[col].dropna() >= v).mean() * 100)),
+                                     "count": int(group[col].notna().sum()), "note": note})
+
+        import store_metrics as sm
+        st = sm.strength(df, store_id, _score_reference())
+        scores = [{"name": c, "store": round(s), "avg": round(a)} for c, s, a in zip(st['categories'], st['store_values'], st['avg_values'])]
+        return {"month": str(last['기준년월'])[:7], "past_month": str(past['기준년월'])[:7] if past is not None else None,
+                "peer_label": peer_label, "metrics": metrics, "features": features, "scores": scores, "grade": st['grade']}
+
     def get_all_4p_data(self, store_id: str) -> Dict:
         """전체 4P 데이터 통합"""
         return {
             "store_id": store_id,
+            "benchmarks": self.get_benchmarks(store_id),
             "Product": self.get_product_data(store_id),
             "Price": self.get_price_data(store_id),
             "Place": self.get_place_data(store_id),
@@ -436,6 +496,12 @@ if __name__ == "__main__":
         text = json.dumps(data_4p, ensure_ascii=False)
         assert "99999" not in text, "결측 표시값이 그대로 나왔다"
         assert all(float(m) <= 100 for m in re.findall(r"상위 (\d+\.?\d*)%", text)), "순위 비율이 100%를 넘는다"
+
+        # 벤치마크: 우리 가게 값과 업종 평균이 함께 나오고, 50·60대 손님 비중이 빠지지 않는다
+        b = data_4p["benchmarks"]
+        assert b and b["month"] and len(b["scores"]) == 6 and all(m["peer"] for m in b["metrics"]), b
+        assert all(0 <= x["top_pct"] <= 100 for x in b["features"]), b["features"]
+        assert "60대" in text and "취소율" not in text
 
         # 판정이 한 값으로 몰리지 않는다 (고정 임계값일 때는 전원 "안정"이었다)
         from collections import Counter

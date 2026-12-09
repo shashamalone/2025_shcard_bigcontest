@@ -123,7 +123,8 @@ def content_agent_node(state: Dict[str, Any]) -> Dict[str, Any]:
     # Step 3: LLM 호출
     # ========================================
     try:
-        content_guide = invoke_structured(ContentGuide, user_prompt, role="content", temperature=0.7, system=system_prompt)
+        content_guide = invoke_structured(ContentGuide, user_prompt, role="content", temperature=0.7, system=system_prompt,
+                                           used=state.get("models_used"))  # 부르는 쪽 목록에 실제 모델 이름을 덧붙인다
 
         logs.append(f"[content] 가이드 생성 완료: {len(content_guide.channels)}개 채널")
         

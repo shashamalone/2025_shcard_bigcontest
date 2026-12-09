@@ -38,14 +38,27 @@ events = []  # progress_callback 으로 나온 (메시지, 단계)
 llm_at = []  # LLM 이 불린 순간의 마지막 진행 메시지
 
 
-def fake_llm(schema, prompt, role, temperature=0.7, system=None):
+def fake_llm(schema, prompt, role, temperature=0.7, system=None, used=None):
     llm_at.append(events[-1][0])
+    if used is not None:
+        used.append("가짜모델")
     if schema.__name__ in fail_schemas:
         raise RuntimeError("429 RESOURCE_EXHAUSTED (가짜)")
     return fake(schema)
 
 
+def fake_text(prompt, role, temperature=0.7, system=None, used=None):
+    """보고서·전술 본문(긴 글) 호출의 가짜."""
+    llm_at.append(events[-1][0])
+    if role in fail_schemas:
+        raise RuntimeError("429 RESOURCE_EXHAUSTED (가짜)")
+    if used is not None:
+        used.append("가짜모델")
+    return "# 가짜 본문\n" + "| 지표 | 값 |\n|---|---|\n| 재방문 | 10% |\n" * 40
+
+
 ms.invoke_structured = ca.invoke_structured = fake_llm
+ms.invoke_text = fake_text
 ms._collect_situation = lambda *a, **k: None  # 날씨·행사 API 를 부르지 않는다
 
 # supervisor 에 들어올 때마다 messages 길이를 적는다 (예전에는 1, 2, 4 로 늘었다)
@@ -76,15 +89,43 @@ for task_type, out_name, out_key, kw in [("종합_전략_수립", "종합 보고
     assert message_counts == [1, 1, 1], message_counts  # supervisor 3번, messages 는 늘지 않는다
     # 시작 콜백은 그 단계가 돌기 전에 나간다(화면의 진행 중 표시가 여기에 달려 있다). LLM 은 전략·출력 단계에서 한 번씩 불린다
     assert len(llm_at) == 2 and all(m.endswith("시작") for m in llm_at), llm_at
+    # 화면이 그리는 구조화 결과와 모델 기록이 함께 나온다
+    assert result["models"] == ["가짜모델"] * 2, result["models"]
+    if task_type == "상황_전술_제안":  # 화면이 전술 본문 위에 보여 주는 상황 요약
+        assert result["situation"]["summary"] and result["situation"]["period"] == ["2026-12-07", "2026-12-09"], result["situation"]
 
 # 2. 보고서·전술 LLM 이 실패해도 잡은 끝나고, 시장 분석과 전략 카드는 남는다
-fail_schemas.update({"ReportOutput", "TacticalCardOutput"})
+fail_schemas.update({"report", "tactic"})
 for task_type, out_key, kw in [("종합_전략_수립", "final_report", {}), ("상황_전술_제안", "tactical_card", TACTIC)]:
     result, events = run(task_type, **kw)
     assert "만들지 못했어요" in result[out_key] and result["selected_strategy"].title in result[out_key], result[out_key]
     assert result["stp_output"].store_current_position and len(result["strategy_cards"]) == 3
     assert events[-1][0].endswith("완료"), events
+    assert task_type == "종합_전략_수립" or result["situation"]["summary"]  # 본문을 못 만들어도 수집한 상황은 남는다
 fail_schemas.clear()
+
+# 2-1. 전략 카드: 근거 칸에 자료에 없는 퍼센트가 나오면 재작성을 한 번만 요청한다. 실행안의 제안 수치는 막지 않는다
+src = "재방문 손님 비중 10.9% (같은 업종 평균 25.2%)"
+def draft(evidence, product="첫 구매 20% 할인 쿠폰을 제안합니다"):
+    d = fake(ms.StrategyCardDraft); d.data_evidence, d.product = evidence, product
+    return ms.StrategyCardsOutput(cards=[d] * 3, recommended_card=1, recommendation_reason="이유")
+assert ms.unsupported_numbers(draft(["재방문 손님 비중 10.9% (같은 업종 평균 25.2%)"]), src) == []
+assert ms.unsupported_numbers(draft(["타겟 비중 2042.9%"]), src) == ["2042.9%"]
+answers = [draft(["배달 860%"]), draft(["여전히 40%"]), draft(["세 번째"])]
+ms.invoke_structured = lambda schema, prompt, **kw: answers.pop(0)
+assert ms._generate(ms.StrategyCardsOutput, src, role="strategy", temperature=0, used=[]).cards[0].data_evidence == ["여전히 40%"] and len(answers) == 1
+# 항목 수가 모자라면 재작성을 요청하고, 그래도 모자라면 예외로 올려 대체 본문을 쓰게 한다
+two = lambda: ms.StrategyCardsOutput(cards=[fake(ms.StrategyCardDraft)] * 2, recommended_card=1, recommendation_reason="이유")
+answers = [two(), fake(ms.StrategyCardsOutput)]
+assert len(ms._generate(ms.StrategyCardsOutput, "", role="strategy", temperature=0, used=[]).cards) == 3 and not answers
+answers = [two(), two()]
+try:
+    ms._generate(ms.StrategyCardsOutput, "", role="strategy", temperature=0, used=[])
+    raise AssertionError("항목 수가 끝내 모자라면 예외가 나야 한다")
+except ValueError:
+    pass
+assert not ms._has_query("Analyze 다른이름", "가게") and ms._has_query("단골 늘리기", "가게")
+ms.invoke_structured = fake_llm
 
 # 3. 팀이 빈 결과를 내면 supervisor 가 재귀 한도(50)까지 다시 부르지 않고 바로 끝난다
 for store_id, patch, error in [("없는번호", {}, ValueError),

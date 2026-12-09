@@ -14,8 +14,6 @@ _env = Environment(
     undefined=StrictUndefined,  # 변수를 빠뜨리면 빈칸으로 넘어가지 않고 에러
     keep_trailing_newline=True,
 )
-
-
 def render(name: str, **variables) -> str:
     """prompt/<name>.j2 를 변수로 채워 문자열로 돌려준다."""
     return _env.get_template(f"{name}.j2").render(**variables)

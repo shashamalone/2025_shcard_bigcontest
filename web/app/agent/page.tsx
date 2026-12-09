@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Chart from '../../components/Chart';
 import { Card, Empty, Key, Md, Note, SectionHead, TopBar, plain } from '../../components/ui';
-import { AGENT_API, classify, getImage, getJob, startRun, type Result, type RunInput, type Stage, type StrategyCard, type TaskKey } from '../../lib/agent';
+import { AGENT_API, classify, getImage, getJob, startRun, type Result, type RunInput, type Situation, type Stage, type StrategyCard, type TaskKey } from '../../lib/agent';
 import { MOCKS } from '../../lib/agentMock';
 import type { Fig } from '../../lib/charts';
 import { getJSON, type StoreIndex } from '../../lib/data';
@@ -29,8 +29,8 @@ const TYPES: Record<TaskKey, { name: string; en: string; desc: string; eta: stri
     tabs: [['전략 카드', 'cards'], ['시장 위치', 'map'], ['최종 보고서', 'report']],
     steps: [...TEAM_STEPS, ['보고서 작성', '추천 전략과 실행 계획을 정리해요']] },
   tactic: { name: '상황 전술', en: 'TACTIC', desc: '날씨나 행사에 맞춘 이번 주 대응', eta: '2분 ~ 2분 30초', etaSec: 150, when: '비, 폭염, 동네 행사에 바로 대응할 때',
-    gives: ['날씨, 행사 요약과 이번 주 할 일', '바탕이 된 전략 카드 3장', '우리 가게 위치'],
-    tabs: [['상황 전술', 'tactic'], ['전략 카드', 'cards'], ['시장 위치', 'map']],
+    gives: ['날씨, 행사 요약과 이번 주 할 일', '종합 전략 분석의 전략 카드 3장', '종합 전략 분석의 우리 가게 위치'],
+    tabs: [['상황 전술', 'tactic'], ['전략 카드 (종합 전략)', 'cards'], ['시장 위치 (종합 전략)', 'map']],
     steps: [...TEAM_STEPS, ['상황 전술 작성', '날씨 예보나 동네 행사를 찾아 이번 주 할 일을 정리해요']] },
   content: { name: '콘텐츠 가이드', en: 'CONTENT', desc: '인스타그램 등 채널별 글과 사진 방향', eta: '1분 ~ 1분 30초', etaSec: 90, when: 'SNS 에 무엇을 올릴지 막막할 때',
     gives: ['브랜드 말투, 대상 손님, 분위기 사진', '채널별 문구와 해시태그(바로 복사)', '올리는 시간, 횟수, 피해야 할 것'],
@@ -317,27 +317,59 @@ function ResultView({ task, q, r, tab, setTab, source }: { task: TaskKey; q: str
   const tabs = TYPES[task].tabs;
   const panel = tabs[tab][1];
   const go = (p: Panel) => { const n = tabs.findIndex(t => t[1] === p); if (n >= 0) setTab(n); };
+  const lite = r.models?.find(m => m.includes('lite'));  // 429·503 으로 대체 모델이 답한 실행 (agent/llm.py)
   return (
     <div className="oe-group">
       <SectionHead eyebrow={`RESULT · ${SOURCE[source]}`} title={`${TYPES[task].name} 결과`} note={`요청: ${q}`} />
       <nav className="oe-tabs ag-restabs" role="tablist" aria-label="결과">
         {tabs.map(([name], i) => <button key={name} type="button" className="oe-tab tab" role="tab" aria-selected={i === tab} onClick={() => setTab(i)}>{name}</button>)}
       </nav>
+      {lite && <Note attention>기본 모델이 붐벼서 간이 모델({lite})로 만든 결과예요. 내용이 평소보다 단순할 수 있어요.</Note>}
+      {task === 'tactic' && (panel === 'cards' || panel === 'map') && (
+        <Note>상황 전술은 <Key>종합 전략 분석</Key>(시장 위치, 전략 카드)을 기본으로 포함해요. 아래는 이번 실행에서 함께 만든 결과이고, 상황 전술은 이 가운데 추천 전략을 바탕으로 썼어요.</Note>
+      )}
       {panel === 'cards' && <Cards r={r} onReport={tabs.some(t => t[1] === 'report') ? () => go('report') : undefined} />}
       {panel === 'map' && <MapPanel r={r} />}
       {panel === 'report' && (
-        <Card title="보고서" sub="추천 전략과 실행 계획" aside={r.final_report ? <button className="oe-btn oe-btn--outline oe-btn--sm label" type="button" onClick={() => download(r.final_report, `${TYPES[task].name} 보고서.md`)}>보고서 내려받기</button> : undefined}>
+        <Card title="보고서" sub="진단, 전략, 실행 계획" aside={r.final_report ? <DownloadButton onClick={() => download(r.final_report, `${TYPES[task].name} 보고서.md`)} /> : undefined}>
           {r.final_report ? <Md text={r.final_report} className="ag-report body" /> : <Empty title="보고서가 만들어지지 않았어요" body="다시 상담을 시작해 주세요." />}
         </Card>
       )}
       {panel === 'tactic' && (
-        <Card title="이번 주 상황 전술" sub="날씨와 행사를 보고 만들었어요">
-          {r.tactical_card ? <Md text={r.tactical_card} className="ag-report body" /> : <Empty title="상황 분석이 만들어지지 않았어요" body="지역이나 기간을 바꿔 다시 시작해 주세요." />}
-        </Card>
+        <div className="oe-group">
+          {r.situation && <SituationCard x={r.situation} base={r.selected_strategy?.title} />}
+          <Card title="이번 기간 상황 전술" sub="날씨와 행사를 보고 만들었어요" aside={r.tactical_card ? <DownloadButton onClick={() => download(r.tactical_card!, '상황 전술.md')} /> : undefined}>
+            {r.tactical_card ? <Md text={r.tactical_card} className="ag-report body" /> : <Empty title="상황 전술이 만들어지지 않았어요" body="지역이나 기간을 바꿔 다시 시작해 주세요." />}
+          </Card>
+        </div>
       )}
       {panel === 'content' && <ContentPanel r={r} />}
       {panel === 'channels' && <Channels r={r} />}
     </div>
+  );
+}
+
+const DownloadButton = ({ onClick }: { onClick: () => void }) => <button className="oe-btn oe-btn--outline oe-btn--sm label" type="button" onClick={onClick}>글로 내려받기</button>;
+
+// 상황 전술이 실제로 수집한 예보 수치와 행사. 전술 본문(모델이 쓴 글)과 따로 보여 줘서 무엇을 보고 썼는지 알 수 있게 한다
+function SituationCard({ x, base }: { x: Situation; base?: string }) {
+  const wx = x.weather;
+  return (
+    <Card title="이번 기간 상황" sub={x.period.filter(Boolean).join(' ~ ') || '기간 미정'}>
+      <div className="ag-stack">
+        {wx && (
+          <div className="ag-wx body-sm">
+            <p><span className="meta">평균 기온</span><span className="label">{wx.temp_mean}°C</span></p>
+            <p><span className="meta">최저 ~ 최고</span><span className="label">{wx.tmin} ~ {wx.tmax}°C</span></p>
+            <p><span className="meta">강수확률 평균</span><span className="label">{wx.pop_mean == null ? '자료 없음' : `${Math.round(wx.pop_mean)}%`}</span></p>
+            <p><span className="meta">예상 강수량</span><span className="label">{wx.rain_mm}mm</span></p>
+          </div>
+        )}
+        {x.signals.length > 0 && <ul className="jc-list body-sm">{x.signals.map((g, i) => <li key={i}>{plain(g.title)}</li>)}</ul>}
+        {!wx && !x.signals.length && <p className="body-sm ag-sec">{plain(x.summary)}</p>}
+        {base && <Note>바탕 전략(종합 전략 분석): <Key>{plain(base)}</Key></Note>}
+      </div>
+    </Card>
   );
 }
 
@@ -406,7 +438,8 @@ function MapPanel({ r }: { r: Result }) {
   const me = s?.store_current_position;
   const fig = useMemo<Fig | null>(() => {
     if (!s?.cluster_profiles?.length) return null;
-    const axis = (k: string) => ({ title: { text: s.pc_axis_interpretation?.[k]?.interpretation ?? k, font: { size: 12 } }, gridcolor: '#f2f4f6', zerolinecolor: '#e5e8eb', showticklabels: false });
+    const label = (k: string) => { const f = (s.pc_axis_interpretation?.[k]?.top_features ?? []).map(x => x.설명 || x.속성).slice(0, 2); return f.length ? f.join(' · ') : s.pc_axis_interpretation?.[k]?.interpretation ?? k; };
+    const axis = (k: string) => ({ title: { text: label(k), font: { size: 12 } }, gridcolor: '#f2f4f6', zerolinecolor: '#e5e8eb', showticklabels: false });
     const cs = s.cluster_profiles;
     return {
       data: [

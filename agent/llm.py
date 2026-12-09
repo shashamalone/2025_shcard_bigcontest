@@ -8,6 +8,7 @@
 키(GOOGLE_API_KEY)는 부르는 쪽이 저장소 루트 .env 를 읽어 환경변수로 넣는다.
 """
 import os
+import re
 from typing import List, Optional, Type, TypeVar
 
 from pydantic import BaseModel
@@ -25,8 +26,9 @@ MODELS = {
     "content": [DEFAULT_MODEL, LITE_MODEL],
 }
 # 한 번 호출의 제한 시간(초). 의도 분류가 늦으면 부르는 쪽이 규칙 분류로 넘어간다
-TIMEOUTS = {"intent": 10}
-DEFAULT_TIMEOUT = 120
+# 보고서·전술 본문은 긴 글(3천 자 안팎)이라 더 준다
+TIMEOUTS = {"intent": 10, "report": 90, "tactic": 90}
+DEFAULT_TIMEOUT = 60  # 한 실행(호출 2~3회)을 90초 안팎에 끝내기 위한 값
 
 T = TypeVar("T", bound=BaseModel)
 
@@ -51,18 +53,20 @@ def _is_quota_error(e: Exception) -> bool:
     return any(s in str(e) for s in ("429", "RESOURCE_EXHAUSTED", "503", "UNAVAILABLE"))
 
 
-def _call(model: str, schema: Type[T], messages, temperature: float, timeout: float):
+def _call(model: str, schema: Optional[Type[T]], messages, temperature: float, timeout: float):
     # 지연 import: marketing_helpers 는 langchain 이 없어도 규칙 분류로 폴백한다
     from langchain_google_genai import ChatGoogleGenerativeAI
 
     llm = ChatGoogleGenerativeAI(google_api_key=os.environ["GOOGLE_API_KEY"], model=model, temperature=temperature)
     # timeout, retry 는 Google API 호출까지 그대로 전달된다. retry=None: API 쪽 자체 재시도를 꺼서 429 를 바로 받는다
     # shortcut: langchain-google-genai 2.0.8 은 자체 재시도(최대 2회)를 끌 수 없다, 패키지를 올리면 max_retries 로 끈다
+    if schema is None:  # 자유 형식 글(보고서 본문)
+        return llm.invoke(messages, timeout=timeout, retry=None).content
     return llm.with_structured_output(schema).invoke(messages, timeout=timeout, retry=None)
 
 
-def invoke_structured(schema: Type[T], prompt: str, role: str, temperature: float = 0.7, system: Optional[str] = None) -> T:
-    """프롬프트를 보내고 schema 객체로 돌려받는다. 429·503 이면 다음 모델로, 다른 오류나 모델이 다 막히면 예외를 낸다."""
+def _invoke(schema, prompt: str, role: str, temperature: float, system: Optional[str], used: Optional[List[str]]):
+    """모델 목록을 차례로 부른다. 429·503 이면 다음 모델로, 다른 오류나 모델이 다 막히면 예외를 낸다."""
     messages = ([("system", system)] if system else []) + [("human", prompt)]
     timeout = TIMEOUTS.get(role, DEFAULT_TIMEOUT)
     models = models_for(role)
@@ -74,9 +78,28 @@ def invoke_structured(schema: Type[T], prompt: str, role: str, temperature: floa
                 print(f"⚠️ {model} 할당량 초과·과부하, {models[i + 1]} 로 대체")
                 continue
             raise
-        if result is None:
-            raise ValueError(f"{schema.__name__}: {model} 이 구조화 출력을 돌려주지 않았다")
+        if not result:
+            raise ValueError(f"{schema.__name__ if schema else '본문'}: {model} 이 빈 답을 돌려주었다")
+        if used is not None:
+            used.append(model)
         return result
+
+
+def invoke_structured(schema: Type[T], prompt: str, role: str, temperature: float = 0.7, system: Optional[str] = None,
+                      used: Optional[List[str]] = None) -> T:
+    """프롬프트를 보내고 schema 객체로 돌려받는다.
+
+    used 목록을 주면 실제로 답한 모델 이름을 덧붙인다(대체 모델로 넘어갔는지 결과에 남기려고)."""
+    return _invoke(schema, prompt, role, temperature, system, used)
+
+
+def invoke_text(prompt: str, role: str, temperature: float = 0.7, system: Optional[str] = None, used: Optional[List[str]] = None) -> str:
+    """프롬프트를 보내고 글(마크다운)로 돌려받는다. 보고서처럼 길고 자유로운 본문에 쓴다. 대체 규칙은 invoke_structured 와 같다."""
+    text = _invoke(None, prompt, role, temperature, system, used)
+    if not isinstance(text, str):  # Gemini 가 조각 목록으로 줄 때가 있다
+        text = "".join(part if isinstance(part, str) else part.get("text", "") for part in text)
+    # 모델이 답 전체를 ```markdown 으로 감싸면 화면에 코드로 보인다
+    return re.sub(r"^```(?:markdown|md)?\s*\n(.*?)\n```\s*$", r"\1", text.strip(), flags=re.S).strip()
 
 
 if __name__ == "__main__":
@@ -95,8 +118,9 @@ if __name__ == "__main__":
         return call
 
     _call = _fake({DEFAULT_MODEL: RuntimeError("429 RESOURCE_EXHAUSTED")})
-    assert invoke_structured(_Ping, "hi", role="strategy").answer == LITE_MODEL
-    assert calls == [(DEFAULT_MODEL, 120), (LITE_MODEL, 120)]
+    used = []
+    assert invoke_structured(_Ping, "hi", role="strategy", used=used).answer == LITE_MODEL
+    assert calls == [(DEFAULT_MODEL, 60), (LITE_MODEL, 60)] and used == [LITE_MODEL]
 
     calls.clear()
     _call = _fake({})
@@ -116,7 +140,12 @@ if __name__ == "__main__":
         invoke_structured(_Ping, "hi", role="report")
         raise AssertionError("429 가 아닌 오류는 대체하지 않는다")
     except ValueError:
-        assert calls == [(DEFAULT_MODEL, 120)]
+        assert calls == [(DEFAULT_MODEL, 90)]
+
+    # 글 호출: 같은 대체 규칙, 역할별 제한 시간, 답 전체를 감싼 코드 울타리는 벗긴다
+    calls.clear()
+    _call = lambda model, schema, messages, temperature, timeout: (calls.append((schema, timeout)), "```markdown\n# 제목\n| a |\n```")[1]
+    assert invoke_text("hi", role="report") == "# 제목\n| a |" and calls == [(None, 90)]
 
     assert _is_quota_error(RuntimeError("503 This model is currently experiencing high demand"))
     assert all(m in (DEFAULT_MODEL, LITE_MODEL) for chain in MODELS.values() for m in chain), "실패한 모델이 목록에 있다"

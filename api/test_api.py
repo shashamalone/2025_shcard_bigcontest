@@ -47,7 +47,7 @@ def test_api():
 
     # 상황 전술: 질문이 없으면 Streamlit 처럼 '날씨 분석: 상황' 으로 만든다
     j = wait(c, c.post("/marketing/run", json={"store_id": sid, "task": "tactic", "situation": "주말 비", "region": "성수동"}).json()["job_id"])
-    assert j["result"]["query"] == "날씨 분석: 주말 비" and j["result"]["market"] == "성수동", j
+    assert j["result"]["query"] == "주말 비" and j["result"]["market"] == "성수동", j
 
     # 고민 내용과 상황 설명이 둘 다 있으면 합친다. 지역이 비면 가게 상권을 쓴다
     j = wait(c, c.post("/marketing/run", json={"store_id": sid, "task": "tactic", "query": "매출 올리기", "situation": "주말 비"}).json()["job_id"])

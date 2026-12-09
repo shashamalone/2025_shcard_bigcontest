@@ -52,7 +52,7 @@
 * **LLM 호출 일원화 :** `agent/llm.py` 의 `invoke_structured()` 한 곳으로 통합
     - 자유 텍스트 대신 Pydantic 스키마 객체로 응답 수신 (구조화 출력)
     - 스키마에 맞는 답이 없으면 예외 발생
-* **출력과 표현 분리 :** LLM은 내용(스키마)만 생성, 마크다운은 `report_render.j2`, `tactical_render.j2` 가 조립
+* **출력 형식 :** 전략 카드는 스키마(구조화 출력), 보고서·상황 전술 본문은 모델이 쓴 긴 마크다운(`invoke_text()`). 화면은 `web/lib/md.ts` 로 표까지 그림
 * **메인 시스템 정리 :** `marketing_multiagent_system_final.py` → `agents/marketing_system.py` (약 1,000줄 감소)
 * **데이터 로딩 :** `agent/data_store.py` 로 통합, parquet 사용
 
