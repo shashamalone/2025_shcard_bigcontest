@@ -308,6 +308,7 @@ graph LR
 | `PEXELS_API_KEY` | 선택 | 무드보드 이미지 |
 | `DATA_BASE_URL`, `DATA_TOKEN` | 배포 시 | 데이터(Hugging Face) 주소와 읽기 토큰 |
 | `ALLOWED_ORIGINS` | 배포 시 | 화면 주소 (쉼표 구분, 기본 `http://localhost:3000`) |
+| `ALLOWED_ORIGIN_REGEX` | 선택 | 허용할 화면 주소 정규식 (기본: `jangsa-chingu` Vercel 대표 주소와 배포별 주소) |
 | `MAX_JOBS` | 선택 | 동시 상담 수 (기본 2) |
 
 ### 2. AI 마케팅 상담 API (FastAPI, `api/`)
