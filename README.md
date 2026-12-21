@@ -10,6 +10,7 @@
 * **개발기간 :** 2025.09.24 ~ 2025.10.24
 * **팀원 구성 :** 총 4명
 * **🚀 서비스 주소 :** [[장사친구 웹 서비스]](https://jangsa-chingu.vercel.app/)
+* **🚀 시 영상 :** [[장사친구 DEMO 영상]](https://drive.google.com/file/d/1bsUNhFdk7m87NShl9JwmMzT60YL3DZtg/view?usp=drive_link)
 * **🏆 발표자료 (pdf):** [[AI데이터활용분야_장사친구팀_발표자료]](https://github.com/shashamalone/2025_shcard_bigcontest/blob/main/발표자료_AI데이터활용분야_장사친구팀.pdf)
 * **🤖 핵심 모델 :** Google Gemini 3.5 flash
 * **🛠️ 주요 기술 :** LangGraph, FastAPI, Next.js, Tavily API, Open-Meteo
