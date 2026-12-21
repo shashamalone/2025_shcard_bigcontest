@@ -41,6 +41,7 @@ def detect_weather_signals(input_json: Dict[str, Any],
     pop_mean = round(sum(pop)/len(pop), 2) if pop else None
     pop_max  = max(pop) if pop else None
     rain_sum = round(sum(rain), 2) if rain else 0.0
+    temps = [t for t in (hourly.get("temperature_2m") or []) if t is not None]
     pop60h   = sum(1 for p in pop if p >= 60)
 
     tmax = daily.get("temperature_2m_max") or []
@@ -107,8 +108,14 @@ def detect_weather_signals(input_json: Dict[str, Any],
     if any(s["signal_id"].startswith("WXC-") for s in signals): kinds.append("한파")
     if any(s["signal_id"].startswith("WXG-") for s in signals): kinds.append("쾌적")
     summary = f"{area} {start}~{end}: " + ("/".join(kinds) if kinds else "특이 신호 없음")
+    # 신호(비, 폭염, 한파)가 없는 평범한 날에도 전술은 실제 예보 수치를 써야 한다
+    stats = {"temp_mean": round(sum(temps) / len(temps), 1) if temps else None, "tmax": tmax_overall, "tmin": tmin_overall,
+             "pop_mean": pop_mean, "rain_mm": rain_sum}
+    if tmax_overall is not None and tmin_overall is not None:
+        summary += f" (기온 {tmin_overall}~{tmax_overall}°C" + (f", 강수확률 평균 {pop_mean:.0f}%" if pop_mean is not None else "") + f", 강수량 {rain_sum}mm)"
 
     return {
+        "stats": stats,
         "has_valid_signal": bool(signals),
         "summary": summary,
         "signals": signals,

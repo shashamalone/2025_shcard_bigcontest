@@ -14,19 +14,19 @@
    "cluster_profiles": [
     {
      "cluster_id": "Cluster 1",
-     "cluster_name": "Cluster_Cluster 1_High_Stable",
+     "cluster_name": "평균형",
      "store_count": 114,
      "pc1_mean": 0.555806616,
      "pc2_mean": 0.124232561,
-     "characteristics": "안정적 매출, 보통 경쟁"
+     "characteristics": "업종 평균 대비 위험 점수 -0.03, 성과 점수 +0.05"
     },
     {
      "cluster_id": "Cluster 2",
-     "cluster_name": "Cluster_Cluster 2_Low_Safe",
+     "cluster_name": "고위험 단기생존형",
      "store_count": 21,
      "pc1_mean": -3.017235915,
      "pc2_mean": -0.674405332,
-     "characteristics": "매출 감소, 보통 경쟁"
+     "characteristics": "업종 평균 대비 위험 점수 +0.16, 성과 점수 -0.28"
     }
    ],
    "pc_axis_interpretation": {
@@ -74,7 +74,7 @@
     }
    },
    "target_cluster_id": "Cluster 1",
-   "target_cluster_name": "Cluster_Cluster 1_High_Stable",
+   "target_cluster_name": "평균형",
    "store_current_position": {
     "store_id": "FCE9599321",
     "store_name": "가가**",
@@ -82,7 +82,7 @@
     "pc1_score": 0.0273583677126106,
     "pc2_score": 0.5193429415621279,
     "cluster_id": "Cluster 1",
-    "cluster_name": "Cluster_Cluster 1_High_Stable",
+    "cluster_name": "평균형",
     "competitor_count": 114
    },
    "white_spaces": [],
@@ -97,61 +97,61 @@
     {
      "store_id": "1F514EF208",
      "store_name": "탄스****",
-     "cluster": "Cluster_Cluster 1_High_Stable",
+     "cluster": "평균형",
      "distance": 0.17
     },
     {
      "store_id": "692F6314A6",
      "store_name": "스시***",
-     "cluster": "Cluster_Cluster 1_High_Stable",
+     "cluster": "평균형",
      "distance": 0.24
     },
     {
      "store_id": "8A38507519",
      "store_name": "키*",
-     "cluster": "Cluster_Cluster 1_High_Stable",
+     "cluster": "평균형",
      "distance": 0.27
     },
     {
      "store_id": "FB0BD34001",
      "store_name": "올*",
-     "cluster": "Cluster_Cluster 1_High_Stable",
+     "cluster": "평균형",
      "distance": 0.32
     },
     {
      "store_id": "821200D58F",
      "store_name": "후라*******",
-     "cluster": "Cluster_Cluster 1_High_Stable",
+     "cluster": "평균형",
      "distance": 0.32
     },
     {
      "store_id": "4187D0B073",
      "store_name": "뚝섬****",
-     "cluster": "Cluster_Cluster 1_High_Stable",
+     "cluster": "평균형",
      "distance": 0.32
     },
     {
      "store_id": "D395BA1A40",
      "store_name": "10**",
-     "cluster": "Cluster_Cluster 1_High_Stable",
+     "cluster": "평균형",
      "distance": 0.37
     },
     {
      "store_id": "452E7CAA14",
      "store_name": "작*",
-     "cluster": "Cluster_Cluster 1_High_Stable",
+     "cluster": "평균형",
      "distance": 0.43
     },
     {
      "store_id": "9AFD0B9DFA",
      "store_name": "와시*",
-     "cluster": "Cluster_Cluster 1_High_Stable",
+     "cluster": "평균형",
      "distance": 0.44
     },
     {
      "store_id": "747664A81F",
      "store_name": "성수**",
-     "cluster": "Cluster_Cluster 1_High_Stable",
+     "cluster": "평균형",
      "distance": 0.46
     }
    ],

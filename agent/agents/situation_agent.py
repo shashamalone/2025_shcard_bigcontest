@@ -213,6 +213,7 @@ def collect_situation_info(
         "assumptions": (events.get("assumptions") or []) + (wx.get("assumptions") or []),
         "event_count": len(ev_sig),
         "weather_count": len(wx_sig),
+        "weather_stats": wx.get("stats"),  # 신호가 없어도 예보 수치는 있다
     }
 
     return merged

@@ -102,7 +102,7 @@ def search_event_signals(
             continue
 
         for it in res:
-            title, url, snip = it.get("title") or "지역 이벤트", it.get("url"), it.get("answer") or ""
+            title, url, snip = it.get("title") or "지역 이벤트", it.get("url"), it.get("content") or it.get("answer") or ""  # TavilySearchResults 의 본문 키는 content
             key = (title, url)
             if key in seen:
                 continue

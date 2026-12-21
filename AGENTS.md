@@ -10,10 +10,4 @@
 - 줄이면 안 되는 것: 입력 검증, 데이터 손실을 막는 에러 처리, API 키 보안(루트 `.env`는 커밋 금지).
 - 답변 끝에는 생략한 것과 확인하지 않은 것을 한두 줄로 적는다.
 
-## 실행
-
-```bash
-pip install -r requirements.txt
-```
-
 구조도: `output/architecture/agent_architecture.{puml,pptx}`

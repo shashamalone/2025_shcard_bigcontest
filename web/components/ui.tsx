@@ -3,13 +3,8 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import type { StoreIndex } from '../lib/data';
 
-// 원본 문구의 이모지는 화면에서 뺀다 (디자인 시스템: 이모지를 쓰지 않는다)
-export const plain = (s = '') => s.replace(/[\p{Extended_Pictographic}️]/gu, '').replace(/ {2,}/g, ' ').trim();
-const esc = (s: string) => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c] as string);
-// 마크다운 일부(굵게, 제목, 목록, 인용)를 HTML 로. 먼저 escape 하고 몇 가지만 바꾼다. 가맹점명 가림표(*)는 굵게 표시로 보지 않는다.
-// shortcut: 표와 링크는 글자 그대로 보인다, 에이전트 결과에 표가 자주 나오면 마크다운 라이브러리로 바꾼다
-export const md = (s = '') => esc(plain(s)).replace(/&lt;(\/?)b&gt;/g, '<$1b>').replace(/\*\*([^*\n]+?)\*\*/g, '<b>$1</b>').replace(/^\s*#+\s*(.+)$/gm, '<b>$1</b>').replace(/^\s*&gt;\s?/gm, '').replace(/^\s*---\s*$/gm, '')
-  .replace(/^\s*[-•*]\s+/gm, '· ').trim().replace(/\n\s*\n+/g, '<br><br>').replace(/\n/g, '<br>');
+import { md, plain } from '../lib/md';
+export { plain };
 export const Md = ({ text, className = 'jc-md' }: { text?: string | null; className?: string }) => (text ? <div className={className} dangerouslySetInnerHTML={{ __html: md(text) }} /> : null);
 
 export const Chevron = () => <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6 8 10.5 12.5 6" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>;

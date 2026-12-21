@@ -115,7 +115,6 @@ agent/agents/marketing_system.py
 | `stp_validation_agent`                                 | STP 결과 + 4P 매퍼                | STP 출력 구조를 확인하고 매장별 4P 자료를 `data_4p_mapped`에 저장                        |
 | `strategy_4p_agent`                                    | STP 결과 + 4P 매핑의 insights      | LLM에 전략 근거를 전달해 전략 카드를 생성. CSV 전체나 모든 metrics가 그대로 프롬프트에 전달되지는 않음      |
 | `agent/data_mapper_for_4p.py`                          | 월별 이용정보·고객정보·df\_final        | 매장별 수치를 Product·Price·Place·Promotion의 metrics와 insights로 변환           |
-| `agent/strategy_agent_with_4p_data.py`                 | 같은 4P 매퍼                      | 별도 enhanced 함수 구현. 현재 마케팅 화면은 marketing\_system을 호출하며 이 파일을 직접 호출하지 않음 |
 | `agent/agents/situation_agent.py`                      | 상권·기간·사용자 요청, 날씨·이벤트 도구 결과    | 외부 날씨·행사 정보를 수집. data\_raw의 날씨 영향 CSV는 읽지 않음                           |
 | `agent/agents/content_agent.py`                        | state의 4P 전략·포지셔닝·상황 정보       | 채널별 콘텐츠 가이드 생성. CSV 직접 로딩 없음                                           |
 | `streamlit/pages/1_📊사장님 대시보드.py`                          | 통합본·유동인구·임대료                  | 매출·고객·경쟁력·생활인구 시각화. 임대료는 로딩 이후 사용처가 확인되지 않음                            |
@@ -638,7 +637,6 @@ DS3에는 50대·60대이상 비중도 있지만, 현재 매퍼가 대표 타깃
 
 - [STP 로더·시장 분석·전략 생성](../agent/agents/marketing_system.py)
 - [4P 데이터 로딩·컬럼 조회·판단 규칙](../agent/data_mapper_for_4p.py)
-- [별도 enhanced 전략 구현](../agent/strategy_agent_with_4p_data.py)
 - [대시보드 데이터 로딩·지표·생활인구 분석](../streamlit/pages/1_📊사장님%20대시보드.py)
 - [마케팅 화면과 주 시스템 호출](../streamlit/pages/2_🪽마케팅%20AI%20Agent.py)
 - [상황 정보 수집](../agent/agents/situation_agent.py), [콘텐츠 가이드](../agent/agents/content_agent.py), [상권 좌표](../agent/agents/market_coordinates.py)

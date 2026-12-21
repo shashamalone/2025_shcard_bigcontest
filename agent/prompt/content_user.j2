@@ -1,0 +1,82 @@
+{% if has_user_query -%}
+# 사용자 요청 사항 (최우선 반영)
+**"{{ user_query }}"**
+
+⚠️ **중요**: 위 사용자 요청을 모든 콘텐츠 전략의 **핵심**으로 삼으세요.
+
+**반영 우선순위:**
+1. **🎯 사용자 요청**: 위 요청 내용을 최우선으로 반영
+2. **📊 전략 데이터**: 전략팀 제안 및 분석 결과 활용
+3. **📋 채널 예시**: 채널별 참고 예시의 형식 참고
+
+**구체적 반영 방법:**
+- 특정 채널 언급 시 (예: "인스타그램", "블로그") → 해당 채널에만 집중, 다른 채널 생략 가능
+- 특정 톤/스타일 요청 시 (예: "친근하게", "전문적으로") → brand_tone 및 모든 카피에 반영
+- 특정 타겟 언급 시 (예: "20대", "직장인") → target_audience 및 카피/해시태그에 맞춤 반영
+- 특정 콘텐츠 형식 요청 시 (예: "릴스", "후기") → post_format 및 visual_direction 우선 반영
+- 특정 키워드 요청 시 → 해시태그 및 무드보드에 우선 포함
+- 특정 메시지/테마 언급 시 → 모든 카피 예시에 해당 테마 반영
+
+---
+
+{% endif -%}
+{% if ctx -%}
+{% include "_analysis_context.j2" %}
+{% else -%}
+# 가맹점 정보
+- 가맹점명: {{ store_name }}
+- 업종: {{ industry }}
+{% endif %}
+# 전략팀 제안 (추천 전략 카드)
+{%- if strategy_title %}
+**{{ strategy_title }}**{% if positioning_concept %} — {{ positioning_concept }}{% endif %}
+{%- endif %}
+{%- for name, text in strategy_4p.items() %}
+- {{ name|capitalize }}: {{ text }}
+{%- else %}
+- Promotion: SNS 홍보 권장
+{%- endfor %}
+{%- if targeting %}
+
+## 타겟 고객 & 포지셔닝
+{{ targeting[:500] }}
+{%- endif %}
+{%- if market_analysis %}
+
+## 시장 분석
+{{ market_analysis[:500] }}
+{%- endif %}
+
+# 현재 상황
+{{ situation_summary }}
+{%- for signal in situation_signals %}
+- {{ signal }}
+{%- endfor %}
+
+---
+
+{% if has_user_query %}⚠️ **위 사용자 요청을 최우선으로 반영**하여 콘텐츠 가이드를 생성하세요.{% else %}위 정보를 바탕으로 콘텐츠 가이드를 생성하세요.{% endif %}
+출력 형식은 시스템이 스키마로 고정합니다. 각 필드의 내용만 채우세요.
+
+**선택된 채널**: {{ selected_channels|join(', ') }}
+
+# 채널별 참고 예시
+형식과 분량만 참고하고, 내용은 이 가맹점의 분석 결과와 전략에 맞게 새로 쓴다.
+[
+    {{ channel_templates_str }}
+]
+
+# 작성 지침
+{% if has_user_query %}1. **🎯 사용자 요청을 최우선 반영**: 위 "사용자 요청 사항"의 내용을 모든 필드에 우선 반영한다{% else %}1. 사용자가 선택한 채널에 맞춰 콘텐츠를 생성한다{% endif %}
+2. **channels 에는 선택된 채널만** 넣는다 ({{ selected_channels|join(', ') }})
+3. copy_examples 는 실제 게시할 수 있는 문장으로 채널당 3개
+4. hashtags 는 채널당 10개 이상. 아래 채널 예시는 형식만 보여 주려고 개수를 줄여 놓았다 (카카오톡처럼 해시태그를 쓰지 않는 채널은 비워 둔다)
+5. visual_direction 은 촬영 가이드로 쓸 수 있게 구체적으로
+6. **무드보드**:
+   - mood_board (한글): 사용자에게 표시할 키워드 (예: "따뜻한 조명", "신선한 식재료", "아늑한 분위기")
+   - mood_board_en (영어): 이미지 검색용 키워드 (예: "warm lighting", "fresh ingredients", "cozy atmosphere")
+   - 한글과 영어는 1:1로 대응하고 각각 5~6개
+7. brand_tone 은 쉼표로 구분한 키워드 (예: "친근한, 활기찬, 전문적인")
+8. 각 채널의 특성을 반영한다 (틱톡은 빠른 편집, 블로그는 검색 최적화 등)
+9. target_audience 와 카피는 분석 결과의 주 타겟 고객, 주 고객 유형에 맞춘다
+10. do_not_list 는 피해야 할 것 2~4개 (예: 과도한 할인 강조, 경쟁사 언급)

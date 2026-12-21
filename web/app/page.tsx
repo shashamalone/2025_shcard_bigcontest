@@ -9,7 +9,19 @@ import { goWelcome, myStore } from '../lib/store';
 // 화면 구성과 말투는 doc/design/README.md(Owner's Edit) 를 따른다: 상단 바 → 페이지 머리 → 요약 : 추천 액션 → 지표 4개 → 상세 분석.
 const BIN: Record<number, [string, string]> = { 1: ['상위', '10'], 2: ['상위', '10~25'], 3: ['상위', '25~50'], 4: ['상위', '50~75'], 5: ['상위', '75~90'], 6: ['하위', '10'] };
 const KPIS = [['sales', '매출 금액'], ['count', '매출 건수'], ['customers', '손님 수'], ['ticket', '객단가']] as const;
-const grade = (s: number) => (s >= 70 ? '우수' : s >= 50 ? '양호' : '개선 필요');
+// 등급은 전체 가맹점 안의 위치로 매긴다: 상위 25% 우수, 하위 25% 개선 필요(원본 데이터의 구간 체계 10/25/50/75/90% 에서 가져옴).
+// 경계 점수(cuts)는 scripts/build_dashboard_json.py 가 전체 분포에서 구해 준다.
+const grade = (s: number, [hi, lo]: [number, number]) => (s >= hi ? '우수' : s >= lo ? '양호' : '개선 필요');
+// 6가지 체력 점수의 계산 방법(각 100점 만점).
+// shortcut: 식을 글로 옮겨 적음, streamlit 대시보드의 _strength_scores 를 바꾸면 여기도 같이 고친다
+const FORMULAS: Record<string, string> = {
+  '시장 경쟁력': '(업종 내 매출 순위 점수 + 상권 내 매출 순위 점수 + 업종 평균 대비 매출 점수) ÷ 3. 순위 점수는 100 − 상위 %, 매출 점수는 업종 평균의 1.5배 이상이면 만점',
+  '고객 충성도': '다시 온 손님 비중 × 0.7 + (거주 손님 + 직장 손님 비율) × 0.3',
+  '성장 잠재력': '처음 온 손님 비중 × 0.5 + 유동인구 손님 비율 × 0.3 + 신규성 점수 × 0.2. 신규성은 최근에 문을 연 가게일수록 높아요',
+  '수익성': '객단가 구간 점수 × 0.4 + 매출 구간 점수 × 0.4 + 취소율 구간 점수 × 0.2',
+  '디지털 활용': '배달 매출 비율 × 2 (배달이 매출의 50% 이상이면 만점)',
+  '사업 안정성': '운영 기간 점수 × 0.6 + (100 − 업종·상권 폐업 비중 평균) × 0.4. 운영 기간은 오래 운영한 가게일수록 높아요',
+};
 const ym = (s: string) => { const [y, m] = s.split('-'); return `${y}년 ${Number(m)}월`; };
 
 const Legend = ({ compare }: { compare: string }) => <p className="oe-legend meta"><span><span className="oe-dot" />내 가게</span><span><i className="oe-legend__dash" />{compare}</span></p>;
@@ -120,7 +132,8 @@ export default function Page() {
 type ReportProps = { d: StoreData; flow: FlowData | null; figs: NonNullable<ReturnType<typeof buildCharts>>; tab: number; setTab: (n: number) => void; detailOpen: boolean; setDetailOpen: (b: boolean) => void };
 
 function Report({ d, flow, figs, tab, setTab, detailOpen, setDetailOpen }: ReportProps) {
-  const g = grade(d.summary.score);
+  const [cutHi, cutLo] = d.summary.cuts;
+  const g = grade(d.summary.score, d.summary.cuts);
   const diff = d.summary.score - d.summary.avg;
   const [me, av] = d.charts.compete ?? [];
   const compareName = d.texts.comparison ?? '전체 평균';
@@ -135,7 +148,7 @@ function Report({ d, flow, figs, tab, setTab, detailOpen, setDetailOpen }: Repor
 
   // 인사이트 문장에 쓰는 값. 모두 화면의 데이터에서 계산한다.
   const [avgT, meT] = d.charts.strength ?? [];
-  const axes = [...new Set(meT?.theta ?? [])].map(name => { const i = meT.theta!.indexOf(name); return { name, gap: (meT.r?.[i] ?? 0) - (avgT?.r?.[i] ?? 0) }; });
+  const axes = [...new Set(meT?.theta ?? [])].map(name => { const i = meT.theta!.indexOf(name); const v = meT.r?.[i] ?? 0; return { name, v, gap: v - (avgT?.r?.[i] ?? 0) }; });
   const ahead = axes.filter(a => a.gap > 0).length, best = axes.reduce<typeof axes[number] | null>((a, b) => (!a || b.gap > a.gap ? b : a), null);
   const ages = shares(d.charts.age?.[0]).map(x => ({ ...x, label: ageLabel(x.label) })), topAge = top(ages);
   const lastOf = (t?: Trace) => (t?.y ?? []).findLast(v => v != null);
@@ -158,9 +171,25 @@ function Report({ d, flow, figs, tab, setTab, detailOpen, setDetailOpen }: Repor
                 </div>
               </div>
               <div className="oe-summary__foot">
-                <div className="oe-summary__tags"><span className={`oe-tag chip ${g === '개선 필요' ? 'oe-tag--watch' : 'oe-tag--good'}`}>{g}</span></div>
+                <div className="oe-summary__tags"><span className={`oe-tag chip ${g === '개선 필요' ? 'oe-tag--watch' : 'oe-tag--good'}`}>{g}</span><span className="oe-tag chip">전체 가맹점 중 상위 {d.summary.topPct}%</span></div>
                 <p className="oe-summary__note meta">전체 가맹점 평균 {d.summary.avg.toFixed(1)}점 · 전체 기간 기준</p>
               </div>
+              {axes.length > 0 && (
+                <details className="jc-more">
+                  <summary className="oe-btn oe-btn--more label">점수와 등급 계산 방법 <Chevron /></summary>
+                  <div>
+                    <p className="body-sm oe-muted">6가지 체력 점수(각 100점 만점)를 더해 {axes.length}으로 나눈 값이 종합 점수예요. 내 가게는 가장 최근 달 자료로 계산해요.</p>
+                    <ol className="jc-list body-sm">{axes.map(a => <li key={a.name}><b>{a.name} {a.v.toFixed(1)}점</b>{FORMULAS[a.name]}</li>)}</ol>
+                    <p className="meta oe-muted">구간 점수는 전체 가맹점을 순위로 나눈 6구간(상위 10%, 10~25%, 25~50%, 50~75%, 75~90%, 하위 10%)을 1구간 100점부터 6구간 17점까지 같은 간격으로 바꾼 값이에요.</p>
+                    <Note>({axes.map(a => a.v.toFixed(1)).join(' + ')}) ÷ {axes.length} = <Key>{d.summary.score.toFixed(1)}점</Key></Note>
+                    <p className="body-sm oe-muted">등급은 점수 자체가 아니라 전체 가맹점 안에서의 순위로 정해요. 6가지 점수의 눈금이 서로 달라서 몇 점 이상이면 좋다고 말하기 어렵기 때문이에요.</p>
+                    <div className="oe-summary__tags" aria-label="등급 기준">
+                      {([['우수', `상위 25% · ${cutHi.toFixed(1)}점 이상`, ' oe-tag--good'], ['양호', '가운데 50%', ' oe-tag--good'], ['개선 필요', `하위 25% · ${cutLo.toFixed(1)}점 미만`, ' oe-tag--watch']] as const)
+                        .map(([name, rule, cls]) => <span key={name} className={`oe-tag chip${name === g ? cls : ''}`}>{name}: {rule}</span>)}
+                    </div>
+                  </div>
+                </details>
+              )}
             </div>
           </section>
           <section className="oe-action" aria-labelledby="act-title">
