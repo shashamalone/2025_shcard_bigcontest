@@ -1,6 +1,6 @@
-# 🤖[장사친구 마케팅 에이전트] Marketing MultiAgent System
+# 🤖장사친구 마케팅 에이전트| Marketing MultiAgent System
 
-> Google Gemini와 LangGraph를 활용한 자율 마케팅 전략 수립 및 콘텐츠 생성 시스템
+> Google Gemini와 LangGraph를 활용한 소상공인을 위한 자율 마케팅 전략 수립 및 콘텐츠 생성 시스템
 
 </br>
 
