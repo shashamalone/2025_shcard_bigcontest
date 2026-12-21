@@ -1,6 +1,6 @@
-# 🤖[장사친구 마케팅 에이전트] Marketing MultiAgent System
+# 🤖장사친구 마케팅 에이전트| Marketing MultiAgent System
 
-> Google Gemini와 LangGraph를 활용한 자율 마케팅 전략 수립 및 콘텐츠 생성 시스템
+> Google Gemini와 LangGraph를 활용한 소상공인을 위한 자율 마케팅 전략 수립 및 콘텐츠 생성 시스템
 
 </br>
 
@@ -9,7 +9,7 @@
 * **프로젝트명 :** 장사친구 마케팅 에이전트
 * **개발기간 :** 2025.09.24 ~ 2025.10.24
 * **팀원 구성 :** 총 4명
-* **🚀 데모 영상 / 실행 결과 (GIF):** [[Streamlit 실행 화면]](https://jangsa-chingu.vercel.app/)
+* **🚀 데모 영상 / 실행 결과 (GIF):** [[실행 화면]](https://jangsa-chingu.vercel.app/)
 * **🏆 발표자료 (pdf):** [[AI데이터활용분야_장사친구팀_발표자료]](https://github.com/shashamalone/2025_shcard_bigcontest/blob/main/발표자료_AI데이터활용분야_장사친구팀.pdf)
 * **🤖 핵심 모델 :** Google Gemini 3.5 flash
 * **🛠️ 주요 기술 :** LangGraph, Next.js, Tavily API
